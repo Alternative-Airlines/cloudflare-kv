@@ -9,6 +9,9 @@ use Livewire\Livewire;
 
 class StatsPageTest extends FilamentTestCase
 {
+    /**
+     * Freeze the date so the stats periods are predictable.
+     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -16,6 +19,9 @@ class StatsPageTest extends FilamentTestCase
         CarbonImmutable::setTestNow('2026-12-19 10:00:00');
     }
 
+    /**
+     * Unfreeze the date.
+     */
     protected function tearDown(): void
     {
         CarbonImmutable::setTestNow();
@@ -23,6 +29,9 @@ class StatsPageTest extends FilamentTestCase
         parent::tearDown();
     }
 
+    /**
+     * One operations row in the shape Cloudflare's GraphQL API returns.
+     */
     private function op(string $date, string $ns, string $action, int $requests): array
     {
         return ['sum' => ['requests' => $requests], 'dimensions' => ['date' => $date, 'namespaceId' => $ns, 'actionType' => $action]];
@@ -97,6 +106,25 @@ class StatsPageTest extends FilamentTestCase
             ->assertOk()
             ->assertSee('Analytics unavailable')
             ->assertSee('Account Analytics: Read');
+    }
+
+    public function test_the_chart_does_not_poll(): void
+    {
+        Livewire::test(OperationsChart::class)->assertDontSeeHtml('wire:poll');
+    }
+
+    public function test_a_namespace_failure_is_not_reported_as_a_missing_permission(): void
+    {
+        $this->cloudflare->namespacesError = 'Authentication error';
+
+        Livewire::test(OperationsChart::class)
+            ->assertSee('Couldn’t load namespaces: Authentication error')
+            ->assertDontSee('Account Analytics: Read');
+
+        Livewire::test(Stats::class)
+            ->assertSee('Couldn’t load namespaces')
+            ->assertSee('Authentication error')
+            ->assertDontSee('Account Analytics: Read');
     }
 
     public function test_stats_can_be_switched_off(): void

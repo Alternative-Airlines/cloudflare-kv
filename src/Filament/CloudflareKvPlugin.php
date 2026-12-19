@@ -27,31 +27,47 @@ class CloudflareKvPlugin implements Plugin
 
     protected bool $stats = true;
 
+    /**
+     * Create the plugin to pass to a panel's plugin() method.
+     */
     public static function make(): static
     {
         return app(static::class);
     }
 
+    /**
+     * The instance registered on the current panel, with its settings.
+     */
     public static function get(): static
     {
         /** @var static */
         return filament(app(static::class)->getId());
     }
 
+    /**
+     * The ID Filament registers the plugin under.
+     */
     public function getId(): string
     {
         return 'cloudflare-kv';
     }
 
+    /**
+     * Add the Namespaces and Keys pages to the panel, and the Stats page unless
+     * stats are switched off.
+     */
     public function register(Panel $panel): void
     {
-        $panel->pages(array_values(array_filter([
+        $panel->pages(array_filter([
             Namespaces::class,
             Keys::class,
             $this->hasStats() ? Stats::class : null,
-        ])));
+        ]));
     }
 
+    /**
+     * Nothing to boot: the pages read their settings when they render.
+     */
     public function boot(Panel $panel): void {}
 
     /**
@@ -86,6 +102,9 @@ class CloudflareKvPlugin implements Plugin
         return $this;
     }
 
+    /**
+     * Put the pages in this navigation group, or in none when null.
+     */
     public function navigationGroup(?string $group): static
     {
         $this->navigationGroup = $group;
@@ -93,6 +112,10 @@ class CloudflareKvPlugin implements Plugin
         return $this;
     }
 
+    /**
+     * Position the pages in the navigation. Each page adds its own offset, so they
+     * stay in order.
+     */
     public function navigationSort(?int $sort): static
     {
         $this->navigationSort = $sort;
@@ -100,6 +123,10 @@ class CloudflareKvPlugin implements Plugin
         return $this;
     }
 
+    /**
+     * Show or hide the Stats page. Hiding it also avoids the analytics queries it
+     * makes.
+     */
     public function stats(bool $condition = true): static
     {
         $this->stats = $condition;
@@ -107,17 +134,27 @@ class CloudflareKvPlugin implements Plugin
         return $this;
     }
 
+    /**
+     * Whether the current user may change data. Editing also needs access to the
+     * pages.
+     */
     public function isEditable(): bool
     {
         return $this->isAccessible() && (bool) $this->evaluate($this->editable);
     }
 
+    /**
+     * Whether the current user may see the Cloudflare KV pages.
+     */
     public function isAccessible(): bool
     {
         return (bool) $this->evaluate($this->accessible);
     }
 
     /**
+     * The namespace IDs the pages may show, or null to show every namespace the
+     * token can see.
+     *
      * @return array<int, string>|null
      */
     public function getNamespaceAllowlist(): ?array
@@ -127,16 +164,25 @@ class CloudflareKvPlugin implements Plugin
         return $namespaces === null ? null : array_values(array_map('strval', (array) $namespaces));
     }
 
+    /**
+     * The navigation group the pages appear in.
+     */
     public function getNavigationGroup(): ?string
     {
         return $this->navigationGroup;
     }
 
+    /**
+     * The base navigation position, or null to use Filament's default order.
+     */
     public function getNavigationSort(): ?int
     {
         return $this->navigationSort;
     }
 
+    /**
+     * Whether the Stats page is registered and reachable.
+     */
     public function hasStats(): bool
     {
         return $this->stats;

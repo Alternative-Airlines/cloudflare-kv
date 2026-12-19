@@ -27,6 +27,23 @@ class KeysPageTest extends FilamentTestCase
             ->assertCanSeeTableRecords(['api-key']);
     }
 
+    public function test_namespaces_beyond_the_first_page_can_be_opened(): void
+    {
+        for ($i = 1; $i <= 1001; $i++) {
+            $this->cloudflare->namespaces[] = ['id' => "bulk-{$i}", 'title' => "Bulk {$i}"];
+        }
+        $this->cloudflare->keys['bulk-1001'] = [['name' => 'last-page-key']];
+
+        Livewire::withQueryParams(['namespace' => 'bulk-1001'])
+            ->test(Keys::class)
+            ->assertSet('namespace', 'bulk-1001')
+            ->assertCanSeeTableRecords(['last-page-key']);
+
+        $pages = collect($this->cloudflare->requests('GET', '/storage/kv/namespaces?'))
+            ->map(fn ($r) => parse_url($r->url(), PHP_URL_QUERY))->unique()->values()->all();
+        $this->assertSame(['page=1&per_page=1000', 'page=2&per_page=1000'], $pages);
+    }
+
     public function test_switching_namespace_reloads_the_keys(): void
     {
         Livewire::test(Keys::class)
@@ -185,6 +202,54 @@ class KeysPageTest extends FilamentTestCase
         $this->assertCount(0, $this->cloudflare->requests('PUT'));
     }
 
+    public function test_metadata_must_be_an_object_or_array(): void
+    {
+        $this->plugin()->editable();
+
+        foreach (['5', '"text"', 'true'] as $metadata) {
+            Livewire::test(Keys::class)
+                ->callTableAction('create', data: ['key' => 'k', 'value' => 'v', 'metadata' => $metadata, 'expiry' => 'never'])
+                ->assertHasTableActionErrors(['metadata']);
+        }
+
+        Livewire::test(Keys::class)
+            ->callTableAction('create', data: ['key' => 'k', 'value' => 'v', 'metadata' => '["a","b"]', 'expiry' => 'never'])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertCount(1, $this->cloudflare->requests('PUT'));
+    }
+
+    public function test_metadata_near_the_limit_can_be_saved_unchanged(): void
+    {
+        $this->plugin()->editable();
+
+        // About 1000 bytes compact, but well over 1024 once pretty-printed in the form.
+        $metadata = [];
+        for ($i = 0; $i < 70; $i++) {
+            $metadata[sprintf('k%02d', $i)] = 'v';
+        }
+        $this->assertLessThanOrEqual(1024, strlen(json_encode($metadata)));
+        $this->assertGreaterThan(1024, strlen(json_encode($metadata, JSON_PRETTY_PRINT)));
+        $this->cloudflare->keys['ns-1'][1]['metadata'] = $metadata;
+
+        Livewire::test(Keys::class)
+            ->callTableAction('edit', 'home', data: ['value' => 'new text'])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertCount(1, $this->cloudflare->requests('PUT', '/values/home'));
+    }
+
+    public function test_metadata_over_1024_bytes_compact_is_rejected(): void
+    {
+        $this->plugin()->editable();
+
+        Livewire::test(Keys::class)
+            ->callTableAction('create', data: ['key' => 'k', 'value' => 'v', 'metadata' => json_encode(['note' => str_repeat('x', 1020)]), 'expiry' => 'never'])
+            ->assertHasTableActionErrors(['metadata']);
+
+        $this->assertCount(0, $this->cloudflare->requests('PUT'));
+    }
+
     public function test_edit_loads_the_current_value_and_keeps_the_expiry(): void
     {
         $this->plugin()->editable();
@@ -202,6 +267,108 @@ class KeysPageTest extends FilamentTestCase
         $request = $this->cloudflare->requests('PUT', '/values/'.self::ENCODED)[0];
         $this->assertStringContainsString('expiration=1893456000', $request->url());
         $this->assertStringContainsString('updated', $request->body());
+    }
+
+    /**
+     * Runs a callback with the app on New York time, then puts UTC back.
+     */
+    private function inNewYork(callable $callback): void
+    {
+        date_default_timezone_set('America/New_York');
+        config(['app.timezone' => 'America/New_York']);
+
+        try {
+            $callback();
+        } finally {
+            date_default_timezone_set('UTC');
+            config(['app.timezone' => 'UTC']);
+        }
+    }
+
+    public function test_editing_keeps_the_exact_expiry_in_an_app_not_on_utc(): void
+    {
+        $this->plugin()->editable();
+        $this->cloudflare->keys['ns-1'][0]['expiration'] = 1909139445; // 2030-07-01 12:30:45 UTC, in summer time
+
+        $this->inNewYork(function (): void {
+            Livewire::test(Keys::class)
+                ->mountTableAction('edit', self::KEY)
+                ->assertTableActionDataSet(['expiry' => 'at', 'expires_at' => '2030-07-01 08:30'])
+                ->setTableActionData(['value' => 'updated', 'expires_at' => '2030-07-01 08:30'])
+                ->callMountedTableAction()
+                ->assertHasNoTableActionErrors();
+        });
+
+        $request = $this->cloudflare->requests('PUT', '/values/'.self::ENCODED)[0];
+        $this->assertStringContainsString('expiration=1909139445', $request->url());
+    }
+
+    public function test_a_new_expiry_is_read_in_the_apps_timezone(): void
+    {
+        $this->plugin()->editable();
+
+        $this->inNewYork(function (): void {
+            Livewire::test(Keys::class)
+                ->callTableAction('edit', self::KEY, data: ['value' => 'v', 'expiry' => 'at', 'expires_at' => '2030-07-02 09:30:00'])
+                ->assertHasNoTableActionErrors();
+        });
+
+        $request = $this->cloudflare->requests('PUT', '/values/'.self::ENCODED)[0];
+        $this->assertStringContainsString('expiration=1909229400', $request->url()); // 13:30 UTC
+    }
+
+    public function test_binary_values_are_not_opened_for_editing(): void
+    {
+        $this->plugin()->editable();
+        $this->cloudflare->values['ns-1']['home'] = "\xff\xfe\x00binary";
+
+        Livewire::test(Keys::class)
+            ->mountTableAction('edit', 'home')
+            ->assertActionNotMounted()
+            ->assertNotified('This value can’t be edited here');
+
+        $this->assertCount(0, $this->cloudflare->requests('PUT'));
+    }
+
+    public function test_values_over_the_edit_limit_are_not_opened_for_editing(): void
+    {
+        $this->plugin()->editable();
+        $this->cloudflare->values['ns-1']['home'] = str_repeat('a', Keys::EDIT_LIMIT + 1);
+
+        Livewire::test(Keys::class)
+            ->mountTableAction('edit', 'home')
+            ->assertActionNotMounted()
+            ->assertNotified('This value can’t be edited here');
+    }
+
+    public function test_values_too_large_for_a_livewire_request_are_not_opened_for_editing(): void
+    {
+        $this->plugin()->editable();
+        config(['livewire.payload.max_size' => 200_000]);
+
+        $this->cloudflare->values['ns-1']['home'] = str_repeat('a', 100_000);
+        Livewire::test(Keys::class)
+            ->mountTableAction('edit', 'home')
+            ->assertActionNotMounted()
+            ->assertNotified('This value can’t be edited here');
+
+        $this->cloudflare->values['ns-1']['home'] = str_repeat('a', 50_000);
+        Livewire::test(Keys::class)
+            ->mountTableAction('edit', 'home')
+            ->assertTableActionDataSet(['value' => str_repeat('a', 50_000)]);
+    }
+
+    public function test_quotes_count_twice_against_the_livewire_cap(): void
+    {
+        $this->plugin()->editable();
+        config(['livewire.payload.max_size' => 200_000]);
+
+        // 50,000 characters, but 100,000 once each quote is escaped.
+        $this->cloudflare->values['ns-1']['home'] = str_repeat('"', 50_000);
+
+        Livewire::test(Keys::class)
+            ->mountTableAction('edit', 'home')
+            ->assertActionNotMounted();
     }
 
     public function test_edit_of_a_key_without_expiry_sends_a_plain_value(): void

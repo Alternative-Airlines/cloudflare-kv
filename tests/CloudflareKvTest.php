@@ -19,6 +19,49 @@ class CloudflareKvTest extends TestCase
         $this->assertInstanceOf(CloudflareKv::class, CloudflareKvFacade::getFacadeRoot());
     }
 
+    public function test_requests_have_a_connect_and_response_timeout(): void
+    {
+        $this->app['config']->set('cloudflare-kv.timeout', 7);
+        $this->app->forgetInstance('cloudflare-kv');
+
+        $kv = $this->app->make(CloudflareKv::class);
+        $options = (fn () => $this->http()->getOptions())->call($kv);
+
+        $this->assertSame(7, $options['timeout']);
+        $this->assertSame(CloudflareKv::CONNECT_TIMEOUT, $options['connect_timeout']);
+    }
+
+    public function test_the_timeout_defaults_to_laravels_thirty_seconds(): void
+    {
+        $kv = new CloudflareKv('acc', 'token');
+
+        $this->assertSame(30, (fn () => $this->http()->getOptions()['timeout'])->call($kv));
+    }
+
+    public function test_decimal_timeouts_from_the_env_are_kept(): void
+    {
+        $this->app['config']->set('cloudflare-kv.timeout', '0.5');
+        $this->app->forgetInstance('cloudflare-kv');
+
+        $kv = $this->app->make(CloudflareKv::class);
+
+        $this->assertSame(0.5, (fn () => $this->http()->getOptions()['timeout'])->call($kv));
+    }
+
+    public function test_a_timeout_that_would_disable_it_falls_back_to_the_default(): void
+    {
+        foreach (['0', '-1', 'abc', '', null] as $value) {
+            $this->app['config']->set('cloudflare-kv.timeout', $value);
+            $this->app->forgetInstance('cloudflare-kv');
+
+            $kv = $this->app->make(CloudflareKv::class);
+
+            $this->assertSame(CloudflareKv::DEFAULT_TIMEOUT, (fn () => $this->http()->getOptions()['timeout'])->call($kv), var_export($value, true));
+        }
+
+        $this->assertSame(CloudflareKv::DEFAULT_TIMEOUT, (fn () => $this->timeout)->call(new CloudflareKv('acc', 'token', 0)));
+    }
+
     public function test_it_lists_namespaces_with_the_bearer_token(): void
     {
         Http::fake(['*' => Http::response(['success' => true, 'result' => [['id' => 'ns-1']]])]);

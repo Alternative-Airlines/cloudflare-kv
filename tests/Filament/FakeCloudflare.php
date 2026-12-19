@@ -47,6 +47,12 @@ class FakeCloudflare
 
     public ?string $analyticsError = null;
 
+    /** When set, listing namespaces fails with this message (e.g. a bad token). */
+    public ?string $namespacesError = null;
+
+    /**
+     * Route every HTTP request in the test to this fake.
+     */
     public function install(): static
     {
         Http::fake(fn (Request $request) => $this->respond($request));
@@ -54,6 +60,9 @@ class FakeCloudflare
         return $this;
     }
 
+    /**
+     * Answer a request the way the matching Cloudflare endpoint would.
+     */
     protected function respond(Request $request)
     {
         $path = parse_url($request->url(), PHP_URL_PATH);
@@ -66,9 +75,25 @@ class FakeCloudflare
         $prefix = '/client/v4/accounts/acc-123/storage/kv/namespaces';
 
         if ($path === $prefix) {
-            return $request->method() === 'GET'
-                ? Http::response(['success' => true, 'result' => $this->namespaces, 'result_info' => ['page' => 1, 'total_pages' => 1]])
-                : Http::response(['success' => true, 'result' => ['id' => 'ns-new', 'title' => $request['title']]]);
+            if ($request->method() === 'GET' && $this->namespacesError !== null) {
+                return Http::response(['success' => false, 'errors' => [['code' => 10000, 'message' => $this->namespacesError]]], 403);
+            }
+
+            if ($request->method() !== 'GET') {
+                return Http::response(['success' => true, 'result' => ['id' => 'ns-new', 'title' => $request['title']]]);
+            }
+
+            // Same shape as Cloudflare: count, page, per_page and total_count, but no total_pages.
+            $page = max(1, (int) ($query['page'] ?? 1));
+            $perPage = max(1, (int) ($query['per_page'] ?? 20));
+            $slice = array_slice($this->namespaces, ($page - 1) * $perPage, $perPage);
+
+            return Http::response(['success' => true, 'result' => $slice, 'result_info' => [
+                'count' => count($slice),
+                'page' => $page,
+                'per_page' => $perPage,
+                'total_count' => count($this->namespaces),
+            ]]);
         }
 
         if (preg_match('#^'.preg_quote($prefix, '#').'/([^/]+)/keys$#', $path, $m)) {
@@ -98,6 +123,10 @@ class FakeCloudflare
         return Http::response(['success' => true, 'result' => null]);
     }
 
+    /**
+     * Answer an analytics query with the operations or storage rows set on the
+     * fake, or with the configured error.
+     */
     protected function graphql(Request $request)
     {
         if ($this->analyticsError !== null) {
@@ -111,6 +140,8 @@ class FakeCloudflare
     }
 
     /**
+     * The requests sent so far, optionally filtered by method and part of the URL.
+     *
      * @return array<int, Request>
      */
     public function requests(?string $method = null, ?string $urlContains = null): array

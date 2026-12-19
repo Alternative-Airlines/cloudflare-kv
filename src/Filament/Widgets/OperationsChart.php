@@ -15,6 +15,9 @@ class OperationsChart extends ChartWidget
 
     protected ?string $maxHeight = '300px';
 
+    /** Daily figures don't change from second to second, so don't poll Cloudflare. */
+    protected ?string $pollingInterval = null;
+
     public ?string $filter = '7d';
 
     /** @var array{labels: array<int, string>, totals: array<string, int>, series: array<string, array<int, int>>}|null */
@@ -22,19 +25,35 @@ class OperationsChart extends ChartWidget
 
     protected ?string $analyticsError = null;
 
+    protected ?string $namespacesError = null;
+
+    /**
+     * Only users the plugin allows can see the chart.
+     */
     public static function canView(): bool
     {
         return static::plugin()->isAccessible();
     }
 
+    /**
+     * The chart heading.
+     */
     public function getHeading(): string
     {
         return __('Operations');
     }
 
+    /**
+     * Totals for the period, or why there are none (namespaces or analytics
+     * unavailable).
+     */
     public function getDescription(): ?string
     {
         $summary = $this->summary();
+
+        if ($this->namespacesError !== null) {
+            return __('Couldn’t load namespaces: :message', ['message' => $this->namespacesError]);
+        }
 
         if ($this->analyticsError !== null) {
             return __(Analytics::PERMISSION_NOTICE).' ('.$this->analyticsError.')';
@@ -45,16 +64,25 @@ class OperationsChart extends ChartWidget
             ->join(' · ');
     }
 
+    /**
+     * The period options in the chart's filter.
+     */
     protected function getFilters(): ?array
     {
         return Analytics::periods();
     }
 
+    /**
+     * Draw a line chart.
+     */
     protected function getType(): string
     {
         return 'line';
     }
 
+    /**
+     * Chart.js data: one line per operation type, one point per day.
+     */
     protected function getData(): array
     {
         $summary = $this->summary();
@@ -71,10 +99,14 @@ class OperationsChart extends ChartWidget
         ];
     }
 
+    /**
+     * Forget the previous period's figures and errors when the period changes.
+     */
     public function updatedFilter(): void
     {
         $this->summary = null;
         $this->analyticsError = null;
+        $this->namespacesError = null;
     }
 
     /**
@@ -97,12 +129,21 @@ class OperationsChart extends ChartWidget
 
         $series = array_map(fn () => array_fill_keys($dates, 0), Analytics::ACTIONS);
 
+        $rows = [];
+        $visible = [];
+
         try {
-            $rows = $this->kv()->getOperationStats($since->toDateString(), $until->toDateString());
             $visible = $this->visibleNamespaces();
         } catch (CloudflareKvException $e) {
-            $rows = [];
-            $this->analyticsError = $e->getMessage();
+            $this->namespacesError = $e->getMessage();
+        }
+
+        if ($this->namespacesError === null) {
+            try {
+                $rows = $this->kv()->getOperationStats($since->toDateString(), $until->toDateString());
+            } catch (CloudflareKvException $e) {
+                $this->analyticsError = $e->getMessage();
+            }
         }
 
         foreach ($rows as $row) {

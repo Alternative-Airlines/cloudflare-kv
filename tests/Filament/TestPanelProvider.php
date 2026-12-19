@@ -8,6 +8,9 @@ use Filament\PanelProvider;
 
 class TestPanelProvider extends PanelProvider
 {
+    /**
+     * A minimal default panel with the plugin registered.
+     */
     public function panel(Panel $panel): Panel
     {
         return $panel

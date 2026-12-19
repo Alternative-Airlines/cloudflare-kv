@@ -12,6 +12,8 @@ class Analytics
     public const ACTIONS = ['read' => 'Reads', 'write' => 'Writes', 'delete' => 'Deletes', 'list' => 'Lists'];
 
     /**
+     * The periods the stats can be shown for, keyed by filter value.
+     *
      * @return array<string, string>
      */
     public static function periods(): array

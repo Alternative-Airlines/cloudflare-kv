@@ -2,6 +2,20 @@
 
 All notable changes to `alternative-airlines/cloudflare-kv` are documented here. This project follows [Semantic Versioning](https://semver.org).
 
+## [1.1.1]
+
+### Fixed
+- Editing a key in the Filament plugin no longer moves its expiry in apps whose timezone isn't UTC, and no longer drops the expiry's seconds.
+- The Filament plugin now loads every namespace, not just the first 100.
+- Metadata that isn't a JSON object or array is rejected with a validation error instead of crashing the page.
+- Editing a key whose metadata is close to Cloudflare's 1024-byte limit no longer fails validation: the limit is checked on the compact JSON that is sent, not on the pretty-printed text in the form.
+- Binary values, and values too large to save through the edit form, no longer open in it (binary ones crashed it). The size limit follows Livewire's `payload.max_size`: with its 1 MB default, plain text up to about 480 KB can be edited. The viewer still shows larger values.
+- The Stats chart no longer queries Cloudflare every 5 seconds.
+- When namespaces can't be loaded, the Stats page says so instead of asking for the Account Analytics permission.
+
+### Changed
+- Requests to Cloudflare time out: 5 seconds to connect and 30 seconds for the whole request by default (Laravel's own default), set with `CLOUDFLARE_KV_TIMEOUT`. Decimals are allowed, and a value of zero or less falls back to 30 rather than turning the timeout off. The client takes the timeout as an optional third constructor argument.
+
 ## [1.1.0]
 
 ### Added

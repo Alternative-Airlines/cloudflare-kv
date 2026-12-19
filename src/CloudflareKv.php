@@ -12,10 +12,32 @@ class CloudflareKv
 {
     protected string $baseUrl = 'https://api.cloudflare.com/client/v4';
 
+    /** Seconds allowed to open a connection to Cloudflare. */
+    public final const int CONNECT_TIMEOUT = 5;
+
+    /** Seconds allowed for a whole request, upload or download included: Laravel's own default. */
+    public final const int DEFAULT_TIMEOUT = 30;
+
+    /** Seconds allowed for a whole request; always above zero, which Guzzle reads as "wait forever". */
+    protected int|float $timeout;
+
+    /**
+     * Create a client for one Cloudflare account.
+     *
+     * A timeout of zero or less would turn the timeout off, so it falls back to
+     * DEFAULT_TIMEOUT instead.
+     *
+     * @param  string  $accountId  Cloudflare account ID that owns the namespaces.
+     * @param  string  $token  API token with Workers KV Storage permission (plus Account Analytics: Read for stats).
+     * @param  int|float  $timeout  Seconds to wait for each request to finish, including large uploads and downloads.
+     */
     public function __construct(
         protected string $accountId,
-        protected string $token
-    ) {}
+        protected string $token,
+        int|float $timeout = self::DEFAULT_TIMEOUT,
+    ) {
+        $this->timeout = $timeout > 0 ? $timeout : self::DEFAULT_TIMEOUT;
+    }
 
     /**
      * A fresh request for every call, so that the body format and
@@ -25,6 +47,8 @@ class CloudflareKv
     {
         return Http::withToken($this->token)
             ->acceptJson()
+            ->connectTimeout(self::CONNECT_TIMEOUT)
+            ->timeout($this->timeout)
             ->baseUrl($this->baseUrl);
     }
 
@@ -50,6 +74,9 @@ class CloudflareKv
     }
 
     /**
+     * Run a request and return Cloudflare's decoded JSON response, or the raw body
+     * when it isn't JSON.
+     *
      * @throws CloudflareKvException
      */
     protected function handleRequest(callable $request, string $errorMessage): mixed
@@ -59,6 +86,9 @@ class CloudflareKv
         return $response->json() ?? $response->body();
     }
 
+    /**
+     * Build the account's KV API path for a path relative to /storage/kv.
+     */
     protected function endpoint(string $path): string
     {
         return "/accounts/{$this->accountId}/storage/kv{$path}";
@@ -73,6 +103,20 @@ class CloudflareKv
         return rawurlencode($key);
     }
 
+    /**
+     * Write a value to a key, creating or replacing it.
+     *
+     * With metadata or an expiry the value goes as multipart form data and the
+     * expiry as query parameters, as Cloudflare requires; otherwise it is sent as
+     * a plain text body. A write without an expiry removes any expiry the key had.
+     *
+     * @param  string|int|float|bool  $value
+     * @param  array<array-key, mixed>|null  $metadata
+     * @param  int|null  $expirationTtl  Seconds from now until the key expires (at least 60).
+     * @param  int|null  $expiration  Unix timestamp at which the key expires.
+     *
+     * @throws CloudflareKvException
+     */
     public function putValue(string $namespaceId, string $key, $value, ?array $metadata = null, ?int $expirationTtl = null, ?int $expiration = null): mixed
     {
         return $this->handleRequest(function () use ($namespaceId, $key, $value, $metadata, $expirationTtl, $expiration) {
@@ -109,6 +153,13 @@ class CloudflareKv
         }, "Failed to put value for key: {$key}");
     }
 
+    /**
+     * List one page of the account's KV namespaces. Cloudflare allows up to 1000
+     * per page.
+     *
+     *
+     * @throws CloudflareKvException
+     */
     public function listNamespaces(int $page = 1, int $perPage = 20): mixed
     {
         return $this->handleRequest(
@@ -120,6 +171,12 @@ class CloudflareKv
         );
     }
 
+    /**
+     * Create a namespace with the given title.
+     *
+     *
+     * @throws CloudflareKvException
+     */
     public function createNamespace(string $title): mixed
     {
         return $this->handleRequest(
@@ -128,6 +185,12 @@ class CloudflareKv
         );
     }
 
+    /**
+     * Get one namespace's ID and title.
+     *
+     *
+     * @throws CloudflareKvException
+     */
     public function getNamespace(string $namespaceId): mixed
     {
         return $this->handleRequest(
@@ -136,6 +199,12 @@ class CloudflareKv
         );
     }
 
+    /**
+     * Delete a namespace and every key in it.
+     *
+     *
+     * @throws CloudflareKvException
+     */
     public function deleteNamespace(string $namespaceId): mixed
     {
         return $this->handleRequest(
@@ -144,6 +213,12 @@ class CloudflareKv
         );
     }
 
+    /**
+     * Change a namespace's title.
+     *
+     *
+     * @throws CloudflareKvException
+     */
     public function renameNamespace(string $namespaceId, string $newTitle): mixed
     {
         return $this->handleRequest(
@@ -152,6 +227,16 @@ class CloudflareKv
         );
     }
 
+    /**
+     * List one page of a namespace's keys with their expiry and metadata. Pass
+     * result_info.cursor from the previous page to get the next one.
+     *
+     * @param  string|null  $cursor  Cursor from the previous page, or null for the first.
+     * @param  int  $limit  Keys per page, from 10 to 1000.
+     * @param  string|null  $prefix  Only keys starting with this.
+     *
+     * @throws CloudflareKvException
+     */
     public function listKeys(string $namespaceId, ?string $cursor = null, int $limit = 1000, ?string $prefix = null): mixed
     {
         return $this->handleRequest(function () use ($namespaceId, $cursor, $limit, $prefix) {
@@ -165,6 +250,13 @@ class CloudflareKv
         }, "Failed to list keys for namespace: {$namespaceId}");
     }
 
+    /**
+     * Read a key's value, decoded when it is valid JSON. Use getRawValue() to get
+     * it exactly as stored.
+     *
+     *
+     * @throws CloudflareKvException
+     */
     public function getValue(string $namespaceId, string $key): mixed
     {
         return $this->handleRequest(
@@ -175,6 +267,8 @@ class CloudflareKv
 
     /**
      * The stored value exactly as Cloudflare returns it, without JSON decoding.
+     *
+     * @throws CloudflareKvException
      */
     public function getRawValue(string $namespaceId, string $key): string
     {
@@ -184,6 +278,12 @@ class CloudflareKv
         )->body();
     }
 
+    /**
+     * Delete one key.
+     *
+     *
+     * @throws CloudflareKvException
+     */
     public function deleteValue(string $namespaceId, string $key): mixed
     {
         return $this->handleRequest(
@@ -193,7 +293,11 @@ class CloudflareKv
     }
 
     /**
+     * Write up to 10,000 key-value pairs in one request.
+     *
      * @param  array<int, array{key: string, value: string, expiration?: int, expiration_ttl?: int, metadata?: mixed, base64?: bool}>  $keyValues
+     *
+     * @throws CloudflareKvException
      */
     public function putBulkValues(string $namespaceId, array $keyValues): mixed
     {
@@ -204,7 +308,11 @@ class CloudflareKv
     }
 
     /**
+     * Delete up to 10,000 keys in one request.
+     *
      * @param  array<int, string>  $keys
+     *
+     * @throws CloudflareKvException
      */
     public function deleteBulkValues(string $namespaceId, array $keys): mixed
     {
@@ -214,6 +322,12 @@ class CloudflareKv
         );
     }
 
+    /**
+     * Read the metadata stored with a key.
+     *
+     *
+     * @throws CloudflareKvException
+     */
     public function getMetadata(string $namespaceId, string $key): mixed
     {
         return $this->handleRequest(
@@ -283,6 +397,10 @@ class CloudflareKv
     }
 
     /**
+     * Run one GraphQL Analytics query over a date range and return the dataset's
+     * rows. Cloudflare reports some failures as an errors list in a 200 response,
+     * so those are thrown too.
+     *
      * @return array<int, array<string, mixed>>
      *
      * @throws CloudflareKvException
@@ -320,6 +438,7 @@ class CloudflareKv
             $errorMessage
         );
 
+        /** @var array<int, array{message?: string}>|null $errors */
         $errors = $response->json('errors');
 
         if (! empty($errors)) {

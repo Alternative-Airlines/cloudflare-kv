@@ -7,11 +7,17 @@ use Orchestra\Testbench\TestCase as Orchestra;
 
 abstract class TestCase extends Orchestra
 {
+    /**
+     * Load the package's service provider.
+     */
     protected function getPackageProviders($app): array
     {
         return [CloudflareKvServiceProvider::class];
     }
 
+    /**
+     * Give every test the same fake account, token and namespace.
+     */
     protected function defineEnvironment($app): void
     {
         $app['config']->set('cloudflare-kv.account_id', 'acc-123');
