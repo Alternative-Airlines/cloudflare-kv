@@ -1,0 +1,58 @@
+{
+    "name": "alternative-airlines/cloudflare-kv",
+    "description": "A Laravel client for Cloudflare Workers KV: namespaces, keys, values, metadata and bulk operations.",
+    "keywords": ["laravel", "cloudflare", "workers-kv", "kv", "key-value", "cache"],
+    "homepage": "https://github.com/Alternative-Airlines/cloudflare-kv",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Usama Munir",
+            "email": "umuneer@alternativeairlines.com"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/Alternative-Airlines/cloudflare-kv/issues",
+        "source": "https://github.com/Alternative-Airlines/cloudflare-kv"
+    },
+    "require": {
+        "php": "^8.2",
+        "guzzlehttp/guzzle": "^7.8",
+        "illuminate/http": "^10.0|^11.0|^12.0|^13.0",
+        "illuminate/support": "^10.0|^11.0|^12.0|^13.0"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.13",
+        "orchestra/testbench": "^8.0|^9.0|^10.0|^11.0",
+        "phpunit/phpunit": "^10.5|^11.0|^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "AlternativeAirlines\\CloudflareKv\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "AlternativeAirlines\\CloudflareKv\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "format": "pint"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "AlternativeAirlines\\CloudflareKv\\CloudflareKvServiceProvider"
+            ],
+            "aliases": {
+                "CloudflareKv": "AlternativeAirlines\\CloudflareKv\\Facades\\CloudflareKv"
+            }
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "config": {
+        "sort-packages": true
+    }
+}
