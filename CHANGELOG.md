@@ -2,9 +2,15 @@
 
 All notable changes to `alternative-airlines/cloudflare-kv` are documented here. This project follows [Semantic Versioning](https://semver.org).
 
-## [1.0.0]
+## [1.1.0]
 
-First release, extracted from the Alternative Airlines backend. The changes below are relative to the internal `altair/cloudflare-kv` package.
+### Added
+- Optional Filament 5 plugin, `CloudflareKvPlugin`, with Namespaces, Keys and Stats pages. It is view-only unless `->editable()` is set, and has options for access, a namespace allowlist, navigation group and sort, and hiding stats.
+- `getOperationStats()` and `getStorageStats()`: daily usage and storage figures from Cloudflare's GraphQL Analytics API.
+- `getRawValue()`: a value exactly as stored, without JSON decoding.
+- `listNamespaces()` accepts `page` and `perPage`.
+
+## [1.0.0]
 
 ### Changed
 - Package renamed from `altair/cloudflare-kv` to `alternative-airlines/cloudflare-kv`, namespace from `Altair\CloudflareKv` to `AlternativeAirlines\CloudflareKv`.
