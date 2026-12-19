@@ -3,6 +3,7 @@
 namespace AlternativeAirlines\CloudflareKv\Filament;
 
 use AlternativeAirlines\CloudflareKv\Filament\Pages\Keys;
+use AlternativeAirlines\CloudflareKv\Filament\Pages\Namespaces;
 use Closure;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
@@ -44,6 +45,7 @@ class CloudflareKvPlugin implements Plugin
     public function register(Panel $panel): void
     {
         $panel->pages(array_values(array_filter([
+            Namespaces::class,
             Keys::class,
         ])));
     }
