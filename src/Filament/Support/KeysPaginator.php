@@ -1,0 +1,23 @@
+<?php
+
+namespace AlternativeAirlines\CloudflareKv\Filament\Support;
+
+use Illuminate\Pagination\Paginator;
+
+/**
+ * A simple paginator whose "has more pages" comes from Cloudflare's cursor
+ * rather than from fetching one extra item.
+ */
+class KeysPaginator extends Paginator
+{
+    /**
+     * @param  array<string, array<string, mixed>>  $items
+     * @param  array<string, mixed>  $options
+     */
+    public function __construct(array $items, int $perPage, int $currentPage, bool $hasMore, array $options = [])
+    {
+        parent::__construct($items, $perPage, $currentPage, $options);
+
+        $this->hasMore = $hasMore;
+    }
+}

@@ -4,8 +4,12 @@
          bootstrap="vendor/autoload.php"
          colors="true">
     <testsuites>
-        <testsuite name="Cloudflare KV">
+        <testsuite name="Core">
             <directory>tests</directory>
+            <exclude>tests/Filament</exclude>
+        </testsuite>
+        <testsuite name="Filament">
+            <directory>tests/Filament</directory>
         </testsuite>
     </testsuites>
     <source>
