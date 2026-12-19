@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="art/banner-dark.png">
+    <img src="art/banner-light.png" alt="cloudflare-kv: Cloudflare Workers KV for Laravel, with a Filament admin panel" width="100%">
+  </picture>
+</p>
+
 # Cloudflare KV for Laravel
 
 [![Tests](https://github.com/Alternative-Airlines/cloudflare-kv/actions/workflows/tests.yml/badge.svg)](https://github.com/Alternative-Airlines/cloudflare-kv/actions/workflows/tests.yml)
