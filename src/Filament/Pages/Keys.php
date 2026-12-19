@@ -389,8 +389,16 @@ class Keys extends Page implements HasTable
                 ->rows(3)
                 ->json()
                 ->rule(fn (): \Closure => function (string $attribute, $value, \Closure $fail): void {
-                    if (filled($value) && strlen((string) $value) > 1024) {
+                    if (blank($value)) {
+                        return;
+                    }
+
+                    if (strlen((string) $value) > 1024) {
                         $fail(__('Metadata can be at most 1024 bytes.'));
+                    }
+
+                    if (! is_array(json_decode((string) $value, true))) {
+                        $fail(__('Metadata must be a JSON object or array.'));
                     }
                 })
                 ->extraInputAttributes(['style' => 'font-family: ui-monospace, monospace;']),

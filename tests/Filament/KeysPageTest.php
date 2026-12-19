@@ -202,6 +202,23 @@ class KeysPageTest extends FilamentTestCase
         $this->assertCount(0, $this->cloudflare->requests('PUT'));
     }
 
+    public function test_metadata_must_be_an_object_or_array(): void
+    {
+        $this->plugin()->editable();
+
+        foreach (['5', '"text"', 'true'] as $metadata) {
+            Livewire::test(Keys::class)
+                ->callTableAction('create', data: ['key' => 'k', 'value' => 'v', 'metadata' => $metadata, 'expiry' => 'never'])
+                ->assertHasTableActionErrors(['metadata']);
+        }
+
+        Livewire::test(Keys::class)
+            ->callTableAction('create', data: ['key' => 'k', 'value' => 'v', 'metadata' => '["a","b"]', 'expiry' => 'never'])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertCount(1, $this->cloudflare->requests('PUT'));
+    }
+
     public function test_edit_loads_the_current_value_and_keeps_the_expiry(): void
     {
         $this->plugin()->editable();
