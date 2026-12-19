@@ -36,21 +36,34 @@ class Namespaces extends Page implements HasTable
 
     protected bool $analyticsUnavailable = false;
 
+    /**
+     * The label in the panel's navigation.
+     */
     public static function getNavigationLabel(): string
     {
         return __('Namespaces');
     }
 
+    /**
+     * The page heading.
+     */
     public function getTitle(): string
     {
         return __('KV namespaces');
     }
 
+    /**
+     * The page is just the namespaces table.
+     */
     public function content(Schema $schema): Schema
     {
         return $schema->components([EmbeddedTable::make()]);
     }
 
+    /**
+     * The namespaces table, with a link to each namespace's keys and, when editing
+     * is on, create and rename.
+     */
     public function table(Table $table): Table
     {
         return $table
@@ -135,6 +148,9 @@ class Namespaces extends Page implements HasTable
     }
 
     /**
+     * Visible namespaces with their latest key count and size, when analytics is
+     * available.
+     *
      * @return array<string, array{id: string, title: string, key_count: ?int, byte_count: ?int}>
      */
     protected function namespaceRecords(): array
@@ -183,6 +199,10 @@ class Namespaces extends Page implements HasTable
         return $latest;
     }
 
+    /**
+     * Run a write, refresh the namespace list and the table, and notify the user,
+     * or show Cloudflare's error.
+     */
     protected function runAndNotify(callable $callback, string $successTitle): void
     {
         try {

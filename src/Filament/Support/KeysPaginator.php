@@ -13,6 +13,9 @@ use Illuminate\Pagination\Paginator;
 class KeysPaginator extends Paginator
 {
     /**
+     * Paginate one page of keys, taking "has more pages" from whether Cloudflare
+     * returned a cursor.
+     *
      * @param  array<string, array<string, mixed>>  $items
      * @param  array<string, mixed>  $options
      */

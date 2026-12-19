@@ -27,16 +27,26 @@ class OperationsChart extends ChartWidget
 
     protected ?string $namespacesError = null;
 
+    /**
+     * Only users the plugin allows can see the chart.
+     */
     public static function canView(): bool
     {
         return static::plugin()->isAccessible();
     }
 
+    /**
+     * The chart heading.
+     */
     public function getHeading(): string
     {
         return __('Operations');
     }
 
+    /**
+     * Totals for the period, or why there are none (namespaces or analytics
+     * unavailable).
+     */
     public function getDescription(): ?string
     {
         $summary = $this->summary();
@@ -54,16 +64,25 @@ class OperationsChart extends ChartWidget
             ->join(' · ');
     }
 
+    /**
+     * The period options in the chart's filter.
+     */
     protected function getFilters(): ?array
     {
         return Analytics::periods();
     }
 
+    /**
+     * Draw a line chart.
+     */
     protected function getType(): string
     {
         return 'line';
     }
 
+    /**
+     * Chart.js data: one line per operation type, one point per day.
+     */
     protected function getData(): array
     {
         $summary = $this->summary();
@@ -80,6 +99,9 @@ class OperationsChart extends ChartWidget
         ];
     }
 
+    /**
+     * Forget the previous period's figures and errors when the period changes.
+     */
     public function updatedFilter(): void
     {
         $this->summary = null;

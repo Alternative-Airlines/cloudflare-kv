@@ -50,6 +50,9 @@ class FakeCloudflare
     /** When set, listing namespaces fails with this message (e.g. a bad token). */
     public ?string $namespacesError = null;
 
+    /**
+     * Route every HTTP request in the test to this fake.
+     */
     public function install(): static
     {
         Http::fake(fn (Request $request) => $this->respond($request));
@@ -57,6 +60,9 @@ class FakeCloudflare
         return $this;
     }
 
+    /**
+     * Answer a request the way the matching Cloudflare endpoint would.
+     */
     protected function respond(Request $request)
     {
         $path = parse_url($request->url(), PHP_URL_PATH);
@@ -117,6 +123,10 @@ class FakeCloudflare
         return Http::response(['success' => true, 'result' => null]);
     }
 
+    /**
+     * Answer an analytics query with the operations or storage rows set on the
+     * fake, or with the configured error.
+     */
     protected function graphql(Request $request)
     {
         if ($this->analyticsError !== null) {
@@ -130,6 +140,8 @@ class FakeCloudflare
     }
 
     /**
+     * The requests sent so far, optionally filtered by method and part of the URL.
+     *
      * @return array<int, Request>
      */
     public function requests(?string $method = null, ?string $urlContains = null): array

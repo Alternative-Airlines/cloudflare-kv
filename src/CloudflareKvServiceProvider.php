@@ -6,6 +6,9 @@ use Illuminate\Support\ServiceProvider;
 
 class CloudflareKvServiceProvider extends ServiceProvider
 {
+    /**
+     * Let apps publish the config file with vendor:publish --tag=config.
+     */
     public function boot(): void
     {
         $this->publishes([
@@ -13,6 +16,10 @@ class CloudflareKvServiceProvider extends ServiceProvider
         ], 'config');
     }
 
+    /**
+     * Merge the default config and bind the client as a singleton, by name and by
+     * class, built from the cloudflare-kv config.
+     */
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/cloudflare-kv.php', 'cloudflare-kv');

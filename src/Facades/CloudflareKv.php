@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\Facade;
  */
 class CloudflareKv extends Facade
 {
+    /**
+     * The container binding the facade proxies to.
+     */
     protected static function getFacadeAccessor(): string
     {
         return 'cloudflare-kv';

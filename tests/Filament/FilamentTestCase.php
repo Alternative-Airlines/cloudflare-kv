@@ -24,6 +24,9 @@ abstract class FilamentTestCase extends TestCase
 {
     protected FakeCloudflare $cloudflare;
 
+    /**
+     * Use the test panel and put the fake Cloudflare API in place.
+     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -33,6 +36,10 @@ abstract class FilamentTestCase extends TestCase
         $this->cloudflare = (new FakeCloudflare)->install();
     }
 
+    /**
+     * Load Filament, Livewire, Blade Icons, this package and a test panel with the
+     * plugin.
+     */
     protected function getPackageProviders($app): array
     {
         return [
@@ -54,6 +61,9 @@ abstract class FilamentTestCase extends TestCase
         ];
     }
 
+    /**
+     * Livewire needs an app key to sign its snapshots.
+     */
     protected function defineEnvironment($app): void
     {
         parent::defineEnvironment($app);
@@ -61,6 +71,9 @@ abstract class FilamentTestCase extends TestCase
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
     }
 
+    /**
+     * The plugin on the test panel, to change its settings in a test.
+     */
     protected function plugin(): CloudflareKvPlugin
     {
         return CloudflareKvPlugin::get();

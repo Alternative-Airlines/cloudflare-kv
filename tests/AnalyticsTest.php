@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Http;
 
 class AnalyticsTest extends TestCase
 {
+    /**
+     * The client the tests call, built from the test config.
+     */
     private function kv(): CloudflareKv
     {
         return $this->app->make(CloudflareKv::class);

@@ -9,6 +9,9 @@ use Livewire\Livewire;
 
 class StatsPageTest extends FilamentTestCase
 {
+    /**
+     * Freeze the date so the stats periods are predictable.
+     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -16,6 +19,9 @@ class StatsPageTest extends FilamentTestCase
         CarbonImmutable::setTestNow('2026-12-19 10:00:00');
     }
 
+    /**
+     * Unfreeze the date.
+     */
     protected function tearDown(): void
     {
         CarbonImmutable::setTestNow();
@@ -23,6 +29,9 @@ class StatsPageTest extends FilamentTestCase
         parent::tearDown();
     }
 
+    /**
+     * One operations row in the shape Cloudflare's GraphQL API returns.
+     */
     private function op(string $date, string $ns, string $action, int $requests): array
     {
         return ['sum' => ['requests' => $requests], 'dimensions' => ['date' => $date, 'namespaceId' => $ns, 'actionType' => $action]];

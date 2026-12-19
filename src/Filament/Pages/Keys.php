@@ -61,21 +61,35 @@ class Keys extends Page implements HasTable
 
     protected ?string $loadError = null;
 
+    /**
+     * The label in the panel's navigation.
+     */
     public static function getNavigationLabel(): string
     {
         return __('Keys');
     }
 
+    /**
+     * The page heading.
+     */
     public function getTitle(): string
     {
         return __('KV keys');
     }
 
+    /**
+     * Open the namespace from the URL when it is visible, or the first visible one
+     * otherwise.
+     */
     public function mount(): void
     {
         $this->ensureValidNamespace();
     }
 
+    /**
+     * After the namespace changes, check it is visible and start again from the
+     * first page of keys.
+     */
     public function updatedNamespace(): void
     {
         $this->ensureValidNamespace();
@@ -83,6 +97,10 @@ class Keys extends Page implements HasTable
         $this->resetTable();
     }
 
+    /**
+     * Replace a missing or hidden namespace with the first visible one, and record
+     * the error if namespaces can't be loaded.
+     */
     protected function ensureValidNamespace(): void
     {
         try {
@@ -95,6 +113,9 @@ class Keys extends Page implements HasTable
         }
     }
 
+    /**
+     * The namespace picker above the keys table.
+     */
     public function content(Schema $schema): Schema
     {
         return $schema->components([
@@ -109,6 +130,9 @@ class Keys extends Page implements HasTable
     }
 
     /**
+     * Visible namespaces for the picker, as ID => title. Empty when they can't be
+     * loaded; the table shows the error.
+     *
      * @return array<string, string>
      */
     protected function namespaceOptions(): array
@@ -120,6 +144,10 @@ class Keys extends Page implements HasTable
         }
     }
 
+    /**
+     * The keys table: Cloudflare is the data source, so searching, paging and
+     * every action go through the API.
+     */
     public function table(Table $table): Table
     {
         return $table
@@ -234,6 +262,13 @@ class Keys extends Page implements HasTable
             ->emptyStateDescription(fn (): ?string => $this->loadError);
     }
 
+    /**
+     * Fetch one page of keys for the table.
+     *
+     * Cloudflare pages with cursors, not page numbers, so the cursor for each next
+     * page is kept per namespace, search and page size. A page without a known
+     * cursor (after a reload, say) goes back to page 1.
+     */
     protected function keyRecords(?string $search, int $page, int $perPage): KeysPaginator
     {
         $perPage = max(10, min(1000, $perPage ?: 50));
@@ -288,6 +323,10 @@ class Keys extends Page implements HasTable
         return new KeysPaginator($records, $perPage, $page, filled($next), $options);
     }
 
+    /**
+     * Whether the current namespace is visible, treating a failure to load
+     * namespaces as "no".
+     */
     protected function isSafeNamespace(): bool
     {
         try {
@@ -300,6 +339,8 @@ class Keys extends Page implements HasTable
     }
 
     /**
+     * The fields shown in the key viewer.
+     *
      * @param  array<string, mixed>  $record
      * @return array<int, TextEntry>
      */
@@ -328,6 +369,10 @@ class Keys extends Page implements HasTable
         ];
     }
 
+    /**
+     * A value prepared for the viewer: JSON is pretty-printed, binary values
+     * aren't shown, and values over VIEWER_LIMIT are cut with a note.
+     */
     protected function displayValue(string $key): HtmlString
     {
         try {
@@ -360,6 +405,9 @@ class Keys extends Page implements HasTable
         return $this->preformatted($raw);
     }
 
+    /**
+     * Escaped text in a <pre> block, with an optional note above it.
+     */
     protected function preformatted(string $text, ?string $note = null): HtmlString
     {
         $html = '<pre style="white-space: pre-wrap; word-break: break-all; font-family: ui-monospace, monospace; font-size: 0.8125rem;">'.e($text).'</pre>';
@@ -372,6 +420,9 @@ class Keys extends Page implements HasTable
     }
 
     /**
+     * The fields for creating or editing a key. Creating also asks for the key
+     * name.
+     *
      * @return array<int, mixed>
      */
     protected function valueForm(bool $withKey): array
@@ -430,6 +481,11 @@ class Keys extends Page implements HasTable
     }
 
     /**
+     * Fill the edit form from the key's current value, metadata and expiry.
+     *
+     * The form doesn't open for binary values, which the text editor would
+     * corrupt, or for values over EDIT_LIMIT.
+     *
      * @param  array<string, mixed>  $record
      * @return array<string, mixed>
      */
@@ -462,7 +518,10 @@ class Keys extends Page implements HasTable
     }
 
     /**
+     * Validate access and write a key from the form data.
+     *
      * @param  array<string, mixed>  $data
+     * @param  int|null  $currentExpiration  The key's expiry before the edit, kept exactly when the picked time is unchanged.
      */
     protected function writeKey(string $key, array $data, string $successTitle, ?int $currentExpiration = null): void
     {
@@ -510,6 +569,9 @@ class Keys extends Page implements HasTable
         return CarbonImmutable::createFromTimestamp($timestamp, date_default_timezone_get());
     }
 
+    /**
+     * Every write needs editing to be on and the namespace to be visible.
+     */
     protected function guardWrite(): void
     {
         $this->abortUnlessEditable();
@@ -517,6 +579,8 @@ class Keys extends Page implements HasTable
     }
 
     /**
+     * Quoted key names for a confirmation message: up to ten, then how many more.
+     *
      * @param  Collection<array-key, array<string, mixed>>  $records
      */
     protected function listKeyNames(Collection $records): string
@@ -530,6 +594,10 @@ class Keys extends Page implements HasTable
         return __(':keys and :count more', ['keys' => $names->take(10)->join(', '), 'count' => $names->count() - 10]);
     }
 
+    /**
+     * Run a write, then refresh the table and notify the user, or show
+     * Cloudflare's error.
+     */
     protected function runAndNotify(callable $callback, string $successTitle): void
     {
         try {
