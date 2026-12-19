@@ -27,8 +27,25 @@ class CloudflareKvTest extends TestCase
 
         $this->assertSame('ns-1', $result['result'][0]['id']);
         Http::assertSent(fn (Request $request) => $request->method() === 'GET'
-            && $request->url() === self::BASE.'/namespaces'
+            && $request->url() === self::BASE.'/namespaces?page=1&per_page=20'
             && $request->hasHeader('Authorization', 'Bearer secret-token'));
+    }
+
+    public function test_it_pages_through_namespaces(): void
+    {
+        Http::fake(['*' => Http::response(['success' => true, 'result' => []])]);
+
+        CloudflareKvFacade::listNamespaces(2, 100);
+
+        Http::assertSent(fn (Request $request) => $request->url() === self::BASE.'/namespaces?page=2&per_page=100');
+    }
+
+    public function test_it_returns_raw_values_without_decoding(): void
+    {
+        Http::fake(['*' => Http::response('123', 200, ['Content-Type' => 'application/octet-stream'])]);
+
+        $this->assertSame('123', CloudflareKvFacade::getRawValue('ns-1', 'a/b'));
+        Http::assertSent(fn (Request $request) => $request->url() === self::BASE.'/namespaces/ns-1/values/a%2Fb');
     }
 
     public function test_it_puts_a_plain_value_as_text(): void

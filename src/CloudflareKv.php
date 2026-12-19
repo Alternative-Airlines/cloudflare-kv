@@ -29,24 +29,34 @@ class CloudflareKv
     }
 
     /**
+     * Run a request and return the successful response.
+     *
      * @throws CloudflareKvException
      */
-    protected function handleRequest(callable $request, string $errorMessage): mixed
+    protected function send(callable $request, string $errorMessage): Response
     {
         try {
             /** @var Response $response */
             $response = $request();
-
-            if (! $response->successful()) {
-                throw CloudflareKvException::fromResponse($response, $errorMessage);
-            }
-
-            return $response->json() ?? $response->body();
-        } catch (CloudflareKvException $e) {
-            throw $e;
         } catch (\Exception $e) {
             throw new CloudflareKvException($errorMessage.': '.$e->getMessage(), null, 0, $e);
         }
+
+        if (! $response->successful()) {
+            throw CloudflareKvException::fromResponse($response, $errorMessage);
+        }
+
+        return $response;
+    }
+
+    /**
+     * @throws CloudflareKvException
+     */
+    protected function handleRequest(callable $request, string $errorMessage): mixed
+    {
+        $response = $this->send($request, $errorMessage);
+
+        return $response->json() ?? $response->body();
     }
 
     protected function endpoint(string $path): string
@@ -99,10 +109,13 @@ class CloudflareKv
         }, "Failed to put value for key: {$key}");
     }
 
-    public function listNamespaces(): mixed
+    public function listNamespaces(int $page = 1, int $perPage = 20): mixed
     {
         return $this->handleRequest(
-            fn () => $this->http()->get($this->endpoint('/namespaces')),
+            fn () => $this->http()->get($this->endpoint('/namespaces'), [
+                'page' => $page,
+                'per_page' => $perPage,
+            ]),
             'Failed to list namespaces'
         );
     }
@@ -158,6 +171,17 @@ class CloudflareKv
             fn () => $this->http()->get($this->endpoint("/namespaces/{$namespaceId}/values/{$this->encodeKey($key)}")),
             "Failed to get value for key: {$key}"
         );
+    }
+
+    /**
+     * The stored value exactly as Cloudflare returns it, without JSON decoding.
+     */
+    public function getRawValue(string $namespaceId, string $key): string
+    {
+        return $this->send(
+            fn () => $this->http()->get($this->endpoint("/namespaces/{$namespaceId}/values/{$this->encodeKey($key)}")),
+            "Failed to get value for key: {$key}"
+        )->body();
     }
 
     public function deleteValue(string $namespaceId, string $key): mixed
