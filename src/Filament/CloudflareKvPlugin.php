@@ -4,6 +4,7 @@ namespace AlternativeAirlines\CloudflareKv\Filament;
 
 use AlternativeAirlines\CloudflareKv\Filament\Pages\Keys;
 use AlternativeAirlines\CloudflareKv\Filament\Pages\Namespaces;
+use AlternativeAirlines\CloudflareKv\Filament\Pages\Stats;
 use Closure;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
@@ -47,6 +48,7 @@ class CloudflareKvPlugin implements Plugin
         $panel->pages(array_values(array_filter([
             Namespaces::class,
             Keys::class,
+            $this->hasStats() ? Stats::class : null,
         ])));
     }
 

@@ -1,0 +1,124 @@
+<?php
+
+namespace AlternativeAirlines\CloudflareKv\Filament\Widgets;
+
+use AlternativeAirlines\CloudflareKv\Exceptions\CloudflareKvException;
+use AlternativeAirlines\CloudflareKv\Filament\Concerns\InteractsWithCloudflareKv;
+use AlternativeAirlines\CloudflareKv\Filament\Support\Analytics;
+use Filament\Widgets\ChartWidget;
+
+class OperationsChart extends ChartWidget
+{
+    use InteractsWithCloudflareKv;
+
+    protected int|string|array $columnSpan = 'full';
+
+    protected ?string $maxHeight = '300px';
+
+    public ?string $filter = '7d';
+
+    /** @var array{labels: array<int, string>, totals: array<string, int>, series: array<string, array<int, int>>}|null */
+    protected ?array $summary = null;
+
+    protected ?string $analyticsError = null;
+
+    public static function canView(): bool
+    {
+        return static::plugin()->isAccessible();
+    }
+
+    public function getHeading(): string
+    {
+        return __('Operations');
+    }
+
+    public function getDescription(): ?string
+    {
+        $summary = $this->summary();
+
+        if ($this->analyticsError !== null) {
+            return __(Analytics::PERMISSION_NOTICE).' ('.$this->analyticsError.')';
+        }
+
+        return collect(Analytics::ACTIONS)
+            ->map(fn (string $label, string $action): string => __($label).': '.number_format($summary['totals'][$action]))
+            ->join(' · ');
+    }
+
+    protected function getFilters(): ?array
+    {
+        return Analytics::periods();
+    }
+
+    protected function getType(): string
+    {
+        return 'line';
+    }
+
+    protected function getData(): array
+    {
+        $summary = $this->summary();
+        $colors = ['read' => '#3b82f6', 'write' => '#10b981', 'delete' => '#ef4444', 'list' => '#f59e0b'];
+
+        return [
+            'labels' => $summary['labels'],
+            'datasets' => collect(Analytics::ACTIONS)->map(fn (string $label, string $action): array => [
+                'label' => __($label),
+                'data' => $summary['series'][$action],
+                'borderColor' => $colors[$action],
+                'backgroundColor' => $colors[$action],
+            ])->values()->all(),
+        ];
+    }
+
+    public function updatedFilter(): void
+    {
+        $this->summary = null;
+        $this->analyticsError = null;
+    }
+
+    /**
+     * Requests per day and in total for each action, over visible namespaces.
+     *
+     * @return array{labels: array<int, string>, totals: array<string, int>, series: array<string, array<int, int>>}
+     */
+    public function summary(): array
+    {
+        if ($this->summary !== null) {
+            return $this->summary;
+        }
+
+        [$since, $until] = Analytics::range($this->filter);
+
+        $dates = [];
+        for ($day = $since; $day->lte($until); $day = $day->addDay()) {
+            $dates[] = $day->toDateString();
+        }
+
+        $series = array_map(fn () => array_fill_keys($dates, 0), Analytics::ACTIONS);
+
+        try {
+            $rows = $this->kv()->getOperationStats($since->toDateString(), $until->toDateString());
+            $visible = $this->visibleNamespaces();
+        } catch (CloudflareKvException $e) {
+            $rows = [];
+            $this->analyticsError = $e->getMessage();
+        }
+
+        foreach ($rows as $row) {
+            $action = strtolower($row['actionType']);
+
+            if (! isset($series[$action][$row['date']]) || ! isset($visible[$row['namespaceId']])) {
+                continue;
+            }
+
+            $series[$action][$row['date']] += $row['requests'];
+        }
+
+        return $this->summary = [
+            'labels' => $dates,
+            'totals' => array_map('array_sum', $series),
+            'series' => array_map('array_values', $series),
+        ];
+    }
+}
