@@ -7,7 +7,7 @@
 
 # Cloudflare KV for Laravel
 
-[![Tests](https://github.com/Alternative-Airlines/cloudflare-kv/actions/workflows/tests.yml/badge.svg)](https://github.com/Alternative-Airlines/cloudflare-kv/actions/workflows/tests.yml)
+[![CI](https://github.com/Alternative-Airlines/cloudflare-kv/actions/workflows/slipway.yml/badge.svg)](https://github.com/Alternative-Airlines/cloudflare-kv/actions/workflows/slipway.yml)
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/alternative-airlines/cloudflare-kv.svg)](https://packagist.org/packages/alternative-airlines/cloudflare-kv)
 [![License](https://img.shields.io/packagist/l/alternative-airlines/cloudflare-kv.svg)](LICENSE.md)
 
