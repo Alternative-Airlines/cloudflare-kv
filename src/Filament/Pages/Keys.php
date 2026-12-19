@@ -175,7 +175,7 @@ class Keys extends Page implements HasTable
                     ->fillForm(fn (array $record): array => $this->editFormData($record))
                     ->schema($this->valueForm(withKey: false))
                     ->action(function (array $data, array $record): void {
-                        $this->writeKey($record['name'], $data, __('Key “:key” saved', ['key' => $record['name']]));
+                        $this->writeKey($record['name'], $data, __('Key “:key” saved', ['key' => $record['name']]), $record['expiration']);
                     }),
                 Action::make('delete')
                     ->label(__('Delete'))
@@ -433,27 +433,57 @@ class Keys extends Page implements HasTable
             'metadata' => $record['metadata'] === null ? null : json_encode($record['metadata'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             // Keep the current expiry: a write without one would remove it.
             'expiry' => $record['expiration'] ? 'at' : 'never',
-            'expires_at' => $record['expiration'] ? CarbonImmutable::createFromTimestamp($record['expiration'])->toDateTimeString() : null,
+            'expires_at' => $record['expiration'] ? $this->localTime($record['expiration'])->toDateTimeString() : null,
         ];
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    protected function writeKey(string $key, array $data, string $successTitle): void
+    protected function writeKey(string $key, array $data, string $successTitle, ?int $currentExpiration = null): void
     {
         $this->guardWrite();
 
         $metadata = filled($data['metadata'] ?? null) ? json_decode($data['metadata'], true) : null;
         $ttl = ($data['expiry'] ?? 'never') === 'ttl' ? (int) $data['expiration_ttl'] : null;
-        $expiration = ($data['expiry'] ?? 'never') === 'at' && filled($data['expires_at'] ?? null)
-            ? CarbonImmutable::parse($data['expires_at'])->getTimestamp()
-            : null;
+        $expiration = $this->chosenExpiration($data, $currentExpiration);
 
         $this->runAndNotify(
             fn () => $this->kv()->putValue($this->namespace, $key, (string) ($data['value'] ?? ''), $metadata ?: null, $ttl, $expiration),
             $successTitle,
         );
+    }
+
+    /**
+     * The expiry timestamp picked in the form, or null when none was picked.
+     *
+     * The picker works in the app's timezone and has no seconds, so an expiry
+     * left on the same minute keeps its exact original timestamp.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function chosenExpiration(array $data, ?int $currentExpiration): ?int
+    {
+        if (($data['expiry'] ?? 'never') !== 'at' || blank($data['expires_at'] ?? null)) {
+            return null;
+        }
+
+        $chosen = CarbonImmutable::parse($data['expires_at'], date_default_timezone_get());
+
+        if ($currentExpiration !== null && $chosen->format('Y-m-d H:i') === $this->localTime($currentExpiration)->format('Y-m-d H:i')) {
+            return $currentExpiration;
+        }
+
+        return $chosen->getTimestamp();
+    }
+
+    /**
+     * A Unix timestamp in the app's timezone, which is what Filament's date picker
+     * shows and sends back (Carbon would otherwise give UTC).
+     */
+    protected function localTime(int $timestamp): CarbonImmutable
+    {
+        return CarbonImmutable::createFromTimestamp($timestamp, date_default_timezone_get());
     }
 
     protected function guardWrite(): void

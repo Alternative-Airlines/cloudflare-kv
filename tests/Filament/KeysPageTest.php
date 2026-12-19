@@ -221,6 +221,54 @@ class KeysPageTest extends FilamentTestCase
         $this->assertStringContainsString('updated', $request->body());
     }
 
+    /**
+     * Runs a callback with the app on New York time, then puts UTC back.
+     */
+    private function inNewYork(callable $callback): void
+    {
+        date_default_timezone_set('America/New_York');
+        config(['app.timezone' => 'America/New_York']);
+
+        try {
+            $callback();
+        } finally {
+            date_default_timezone_set('UTC');
+            config(['app.timezone' => 'UTC']);
+        }
+    }
+
+    public function test_editing_keeps_the_exact_expiry_in_an_app_not_on_utc(): void
+    {
+        $this->plugin()->editable();
+        $this->cloudflare->keys['ns-1'][0]['expiration'] = 1909139445; // 2030-07-01 12:30:45 UTC, in summer time
+
+        $this->inNewYork(function (): void {
+            Livewire::test(Keys::class)
+                ->mountTableAction('edit', self::KEY)
+                ->assertTableActionDataSet(['expiry' => 'at', 'expires_at' => '2030-07-01 08:30'])
+                ->setTableActionData(['value' => 'updated', 'expires_at' => '2030-07-01 08:30'])
+                ->callMountedTableAction()
+                ->assertHasNoTableActionErrors();
+        });
+
+        $request = $this->cloudflare->requests('PUT', '/values/'.self::ENCODED)[0];
+        $this->assertStringContainsString('expiration=1909139445', $request->url());
+    }
+
+    public function test_a_new_expiry_is_read_in_the_apps_timezone(): void
+    {
+        $this->plugin()->editable();
+
+        $this->inNewYork(function (): void {
+            Livewire::test(Keys::class)
+                ->callTableAction('edit', self::KEY, data: ['value' => 'v', 'expiry' => 'at', 'expires_at' => '2030-07-02 09:30:00'])
+                ->assertHasNoTableActionErrors();
+        });
+
+        $request = $this->cloudflare->requests('PUT', '/values/'.self::ENCODED)[0];
+        $this->assertStringContainsString('expiration=1909229400', $request->url()); // 13:30 UTC
+    }
+
     public function test_edit_of_a_key_without_expiry_sends_a_plain_value(): void
     {
         $this->plugin()->editable();
