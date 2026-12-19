@@ -66,9 +66,21 @@ class FakeCloudflare
         $prefix = '/client/v4/accounts/acc-123/storage/kv/namespaces';
 
         if ($path === $prefix) {
-            return $request->method() === 'GET'
-                ? Http::response(['success' => true, 'result' => $this->namespaces, 'result_info' => ['page' => 1, 'total_pages' => 1]])
-                : Http::response(['success' => true, 'result' => ['id' => 'ns-new', 'title' => $request['title']]]);
+            if ($request->method() !== 'GET') {
+                return Http::response(['success' => true, 'result' => ['id' => 'ns-new', 'title' => $request['title']]]);
+            }
+
+            // Same shape as Cloudflare: count, page, per_page and total_count, but no total_pages.
+            $page = max(1, (int) ($query['page'] ?? 1));
+            $perPage = max(1, (int) ($query['per_page'] ?? 20));
+            $slice = array_slice($this->namespaces, ($page - 1) * $perPage, $perPage);
+
+            return Http::response(['success' => true, 'result' => $slice, 'result_info' => [
+                'count' => count($slice),
+                'page' => $page,
+                'per_page' => $perPage,
+                'total_count' => count($this->namespaces),
+            ]]);
         }
 
         if (preg_match('#^'.preg_quote($prefix, '#').'/([^/]+)/keys$#', $path, $m)) {

@@ -8,6 +8,12 @@ use Illuminate\Contracts\Support\Htmlable;
 
 trait InteractsWithCloudflareKv
 {
+    /** Namespaces requested per page; Cloudflare allows up to 1000. */
+    protected const NAMESPACES_PER_PAGE = 1000;
+
+    /** A ceiling on pages fetched, well above Cloudflare's per-account namespace limit. */
+    protected const MAX_NAMESPACE_PAGES = 20;
+
     /** @var array<string, array{id: string, title: string}>|null */
     protected ?array $cachedVisibleNamespaces = null;
 
@@ -40,10 +46,14 @@ trait InteractsWithCloudflareKv
         $allowlist = static::plugin()->getNamespaceAllowlist();
         $namespaces = [];
         $page = 1;
+        $seen = 0;
 
+        // Cloudflare's result_info has total_count but no total_pages.
         do {
-            $response = $this->kv()->listNamespaces($page, 100);
+            $response = $this->kv()->listNamespaces($page, self::NAMESPACES_PER_PAGE);
             $result = is_array($response) ? ($response['result'] ?? []) : [];
+            $seen += count($result);
+            $total = (int) ($response['result_info']['total_count'] ?? $seen);
 
             foreach ($result as $namespace) {
                 $id = (string) ($namespace['id'] ?? '');
@@ -55,9 +65,8 @@ trait InteractsWithCloudflareKv
                 $namespaces[$id] = ['id' => $id, 'title' => (string) ($namespace['title'] ?? $id)];
             }
 
-            $totalPages = (int) ($response['result_info']['total_pages'] ?? 1);
             $page++;
-        } while ($page <= $totalPages && $page <= 50);
+        } while ($result !== [] && $seen < $total && $page <= self::MAX_NAMESPACE_PAGES);
 
         return $this->cachedVisibleNamespaces = $namespaces;
     }

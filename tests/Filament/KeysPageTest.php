@@ -27,6 +27,23 @@ class KeysPageTest extends FilamentTestCase
             ->assertCanSeeTableRecords(['api-key']);
     }
 
+    public function test_namespaces_beyond_the_first_page_can_be_opened(): void
+    {
+        for ($i = 1; $i <= 1001; $i++) {
+            $this->cloudflare->namespaces[] = ['id' => "bulk-{$i}", 'title' => "Bulk {$i}"];
+        }
+        $this->cloudflare->keys['bulk-1001'] = [['name' => 'last-page-key']];
+
+        Livewire::withQueryParams(['namespace' => 'bulk-1001'])
+            ->test(Keys::class)
+            ->assertSet('namespace', 'bulk-1001')
+            ->assertCanSeeTableRecords(['last-page-key']);
+
+        $pages = collect($this->cloudflare->requests('GET', '/storage/kv/namespaces?'))
+            ->map(fn ($r) => parse_url($r->url(), PHP_URL_QUERY))->unique()->values()->all();
+        $this->assertSame(['page=1&per_page=1000', 'page=2&per_page=1000'], $pages);
+    }
+
     public function test_switching_namespace_reloads_the_keys(): void
     {
         Livewire::test(Keys::class)
