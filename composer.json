@@ -1,7 +1,14 @@
 {
     "name": "alternative-airlines/cloudflare-kv",
     "description": "A Laravel client for Cloudflare Workers KV: namespaces, keys, values, metadata and bulk operations.",
-    "keywords": ["laravel", "cloudflare", "workers-kv", "kv", "key-value", "cache"],
+    "keywords": [
+        "laravel",
+        "cloudflare",
+        "workers-kv",
+        "kv",
+        "key-value",
+        "cache"
+    ],
     "homepage": "https://github.com/Alternative-Airlines/cloudflare-kv",
     "type": "library",
     "license": "MIT",
@@ -16,15 +23,16 @@
         "source": "https://github.com/Alternative-Airlines/cloudflare-kv"
     },
     "require": {
-        "php": "^8.2",
-        "guzzlehttp/guzzle": "^7.8",
-        "illuminate/http": "^10.0|^11.0|^12.0|^13.0",
-        "illuminate/support": "^10.0|^11.0|^12.0|^13.0"
+        "php": "^8.3",
+        "guzzlehttp/guzzle": "^7.19|^8.0",
+        "guzzlehttp/psr7": "^2.9|^3.0",
+        "illuminate/http": "^12.0|^13.0",
+        "illuminate/support": "^12.0|^13.0"
     },
     "require-dev": {
-        "laravel/pint": "^1.13",
-        "orchestra/testbench": "^8.0|^9.0|^10.0|^11.0",
-        "phpunit/phpunit": "^10.5|^11.0|^12.0"
+        "laravel/pint": "^1.33",
+        "orchestra/testbench": "^10.0|^11.0",
+        "phpunit/phpunit": "^12.5.8|^13.0"
     },
     "autoload": {
         "psr-4": {
