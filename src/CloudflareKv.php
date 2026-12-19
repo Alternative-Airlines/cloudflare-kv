@@ -12,9 +12,13 @@ class CloudflareKv
 {
     protected string $baseUrl = 'https://api.cloudflare.com/client/v4';
 
+    /** Seconds allowed to open a connection to Cloudflare. */
+    public const CONNECT_TIMEOUT = 5;
+
     public function __construct(
         protected string $accountId,
-        protected string $token
+        protected string $token,
+        protected int $timeout = 15,
     ) {}
 
     /**
@@ -25,6 +29,8 @@ class CloudflareKv
     {
         return Http::withToken($this->token)
             ->acceptJson()
+            ->connectTimeout(self::CONNECT_TIMEOUT)
+            ->timeout($this->timeout)
             ->baseUrl($this->baseUrl);
     }
 

@@ -20,7 +20,8 @@ class CloudflareKvServiceProvider extends ServiceProvider
         $this->app->singleton('cloudflare-kv', function ($app) {
             return new CloudflareKv(
                 (string) $app['config']->get('cloudflare-kv.account_id'),
-                (string) $app['config']->get('cloudflare-kv.bearer_token')
+                (string) $app['config']->get('cloudflare-kv.bearer_token'),
+                (int) $app['config']->get('cloudflare-kv.timeout', 15),
             );
         });
 
