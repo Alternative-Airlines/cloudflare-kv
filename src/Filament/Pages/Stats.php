@@ -33,6 +33,8 @@ class Stats extends Page implements HasTable
 
     protected ?string $analyticsError = null;
 
+    protected ?string $namespacesError = null;
+
     public static function canAccess(): bool
     {
         return static::plugin()->isAccessible() && static::plugin()->hasStats();
@@ -81,10 +83,16 @@ class Stats extends Page implements HasTable
                     ->date(),
             ])
             ->paginated(false)
-            ->emptyStateHeading(fn (): string => $this->analyticsError !== null ? __('Analytics unavailable') : __('No storage data yet'))
-            ->emptyStateDescription(fn (): ?string => $this->analyticsError !== null
-                ? __(Analytics::PERMISSION_NOTICE).' ('.$this->analyticsError.')'
-                : null);
+            ->emptyStateHeading(fn (): string => match (true) {
+                $this->namespacesError !== null => __('Couldn’t load namespaces'),
+                $this->analyticsError !== null => __('Analytics unavailable'),
+                default => __('No storage data yet'),
+            })
+            ->emptyStateDescription(fn (): ?string => match (true) {
+                $this->namespacesError !== null => $this->namespacesError,
+                $this->analyticsError !== null => __(Analytics::PERMISSION_NOTICE).' ('.$this->analyticsError.')',
+                default => null,
+            });
     }
 
     /**
@@ -97,8 +105,15 @@ class Stats extends Page implements HasTable
         $until = CarbonImmutable::now('UTC')->startOfDay();
 
         try {
-            $rows = $this->kv()->getStorageStats($until->subDays(2)->toDateString(), $until->toDateString());
             $visible = $this->visibleNamespaces();
+        } catch (CloudflareKvException $e) {
+            $this->namespacesError = $e->getMessage();
+
+            return [];
+        }
+
+        try {
+            $rows = $this->kv()->getStorageStats($until->subDays(2)->toDateString(), $until->toDateString());
         } catch (CloudflareKvException $e) {
             $this->analyticsError = $e->getMessage();
 

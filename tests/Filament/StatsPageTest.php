@@ -99,6 +99,25 @@ class StatsPageTest extends FilamentTestCase
             ->assertSee('Account Analytics: Read');
     }
 
+    public function test_the_chart_does_not_poll(): void
+    {
+        Livewire::test(OperationsChart::class)->assertDontSeeHtml('wire:poll');
+    }
+
+    public function test_a_namespace_failure_is_not_reported_as_a_missing_permission(): void
+    {
+        $this->cloudflare->namespacesError = 'Authentication error';
+
+        Livewire::test(OperationsChart::class)
+            ->assertSee('Couldn’t load namespaces: Authentication error')
+            ->assertDontSee('Account Analytics: Read');
+
+        Livewire::test(Stats::class)
+            ->assertSee('Couldn’t load namespaces')
+            ->assertSee('Authentication error')
+            ->assertDontSee('Account Analytics: Read');
+    }
+
     public function test_stats_can_be_switched_off(): void
     {
         $this->plugin()->stats(false);

@@ -47,6 +47,9 @@ class FakeCloudflare
 
     public ?string $analyticsError = null;
 
+    /** When set, listing namespaces fails with this message (e.g. a bad token). */
+    public ?string $namespacesError = null;
+
     public function install(): static
     {
         Http::fake(fn (Request $request) => $this->respond($request));
@@ -66,6 +69,10 @@ class FakeCloudflare
         $prefix = '/client/v4/accounts/acc-123/storage/kv/namespaces';
 
         if ($path === $prefix) {
+            if ($request->method() === 'GET' && $this->namespacesError !== null) {
+                return Http::response(['success' => false, 'errors' => [['code' => 10000, 'message' => $this->namespacesError]]], 403);
+            }
+
             if ($request->method() !== 'GET') {
                 return Http::response(['success' => true, 'result' => ['id' => 'ns-new', 'title' => $request['title']]]);
             }

@@ -15,12 +15,17 @@ class OperationsChart extends ChartWidget
 
     protected ?string $maxHeight = '300px';
 
+    /** Daily figures don't change from second to second, so don't poll Cloudflare. */
+    protected ?string $pollingInterval = null;
+
     public ?string $filter = '7d';
 
     /** @var array{labels: array<int, string>, totals: array<string, int>, series: array<string, array<int, int>>}|null */
     protected ?array $summary = null;
 
     protected ?string $analyticsError = null;
+
+    protected ?string $namespacesError = null;
 
     public static function canView(): bool
     {
@@ -35,6 +40,10 @@ class OperationsChart extends ChartWidget
     public function getDescription(): ?string
     {
         $summary = $this->summary();
+
+        if ($this->namespacesError !== null) {
+            return __('Couldn’t load namespaces: :message', ['message' => $this->namespacesError]);
+        }
 
         if ($this->analyticsError !== null) {
             return __(Analytics::PERMISSION_NOTICE).' ('.$this->analyticsError.')';
@@ -75,6 +84,7 @@ class OperationsChart extends ChartWidget
     {
         $this->summary = null;
         $this->analyticsError = null;
+        $this->namespacesError = null;
     }
 
     /**
@@ -97,12 +107,21 @@ class OperationsChart extends ChartWidget
 
         $series = array_map(fn () => array_fill_keys($dates, 0), Analytics::ACTIONS);
 
+        $rows = [];
+        $visible = [];
+
         try {
-            $rows = $this->kv()->getOperationStats($since->toDateString(), $until->toDateString());
             $visible = $this->visibleNamespaces();
         } catch (CloudflareKvException $e) {
-            $rows = [];
-            $this->analyticsError = $e->getMessage();
+            $this->namespacesError = $e->getMessage();
+        }
+
+        if ($this->namespacesError === null) {
+            try {
+                $rows = $this->kv()->getOperationStats($since->toDateString(), $until->toDateString());
+            } catch (CloudflareKvException $e) {
+                $this->analyticsError = $e->getMessage();
+            }
         }
 
         foreach ($rows as $row) {
