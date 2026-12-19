@@ -219,6 +219,37 @@ class KeysPageTest extends FilamentTestCase
         $this->assertCount(1, $this->cloudflare->requests('PUT'));
     }
 
+    public function test_metadata_near_the_limit_can_be_saved_unchanged(): void
+    {
+        $this->plugin()->editable();
+
+        // About 1000 bytes compact, but well over 1024 once pretty-printed in the form.
+        $metadata = [];
+        for ($i = 0; $i < 70; $i++) {
+            $metadata[sprintf('k%02d', $i)] = 'v';
+        }
+        $this->assertLessThanOrEqual(1024, strlen(json_encode($metadata)));
+        $this->assertGreaterThan(1024, strlen(json_encode($metadata, JSON_PRETTY_PRINT)));
+        $this->cloudflare->keys['ns-1'][1]['metadata'] = $metadata;
+
+        Livewire::test(Keys::class)
+            ->callTableAction('edit', 'home', data: ['value' => 'new text'])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertCount(1, $this->cloudflare->requests('PUT', '/values/home'));
+    }
+
+    public function test_metadata_over_1024_bytes_compact_is_rejected(): void
+    {
+        $this->plugin()->editable();
+
+        Livewire::test(Keys::class)
+            ->callTableAction('create', data: ['key' => 'k', 'value' => 'v', 'metadata' => json_encode(['note' => str_repeat('x', 1020)]), 'expiry' => 'never'])
+            ->assertHasTableActionErrors(['metadata']);
+
+        $this->assertCount(0, $this->cloudflare->requests('PUT'));
+    }
+
     public function test_edit_loads_the_current_value_and_keeps_the_expiry(): void
     {
         $this->plugin()->editable();

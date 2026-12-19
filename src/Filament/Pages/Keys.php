@@ -450,12 +450,17 @@ class Keys extends Page implements HasTable
                         return;
                     }
 
-                    if (strlen((string) $value) > 1024) {
-                        $fail(__('Metadata can be at most 1024 bytes.'));
+                    $decoded = json_decode((string) $value, true);
+
+                    if (! is_array($decoded)) {
+                        $fail(__('Metadata must be a JSON object or array.'));
+
+                        return;
                     }
 
-                    if (! is_array(json_decode((string) $value, true))) {
-                        $fail(__('Metadata must be a JSON object or array.'));
+                    // Measure what putValue() sends (compact JSON), not the pretty-printed form text.
+                    if (strlen((string) json_encode($decoded)) > 1024) {
+                        $fail(__('Metadata can be at most 1024 bytes.'));
                     }
                 })
                 ->extraInputAttributes(['style' => 'font-family: ui-monospace, monospace;']),
