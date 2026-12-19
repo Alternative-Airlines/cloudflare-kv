@@ -13,10 +13,10 @@ class CloudflareKv
     protected string $baseUrl = 'https://api.cloudflare.com/client/v4';
 
     /** Seconds allowed to open a connection to Cloudflare. */
-    public const CONNECT_TIMEOUT = 5;
+    public final const int CONNECT_TIMEOUT = 5;
 
     /** Seconds allowed for a whole request, upload or download included: Laravel's own default. */
-    public const DEFAULT_TIMEOUT = 30;
+    public final const int DEFAULT_TIMEOUT = 30;
 
     /** Seconds allowed for a whole request; always above zero, which Guzzle reads as "wait forever". */
     protected int|float $timeout;
