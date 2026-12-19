@@ -286,6 +286,30 @@ class KeysPageTest extends FilamentTestCase
         $this->assertStringContainsString('expiration=1909229400', $request->url()); // 13:30 UTC
     }
 
+    public function test_binary_values_are_not_opened_for_editing(): void
+    {
+        $this->plugin()->editable();
+        $this->cloudflare->values['ns-1']['home'] = "\xff\xfe\x00binary";
+
+        Livewire::test(Keys::class)
+            ->mountTableAction('edit', 'home')
+            ->assertTableActionNotMounted('edit')
+            ->assertNotified('This value can’t be edited here');
+
+        $this->assertCount(0, $this->cloudflare->requests('PUT'));
+    }
+
+    public function test_values_over_the_edit_limit_are_not_opened_for_editing(): void
+    {
+        $this->plugin()->editable();
+        $this->cloudflare->values['ns-1']['home'] = str_repeat('a', Keys::EDIT_LIMIT + 1);
+
+        Livewire::test(Keys::class)
+            ->mountTableAction('edit', 'home')
+            ->assertTableActionNotMounted('edit')
+            ->assertNotified('This value can’t be edited here');
+    }
+
     public function test_edit_of_a_key_without_expiry_sends_a_plain_value(): void
     {
         $this->plugin()->editable();

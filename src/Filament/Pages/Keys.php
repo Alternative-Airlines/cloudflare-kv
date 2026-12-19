@@ -40,6 +40,9 @@ class Keys extends Page implements HasTable
     /** Values longer than this are cut in the viewer. */
     public const VIEWER_LIMIT = 65536;
 
+    /** Values longer than this can't be edited in the form. */
+    public const EDIT_LIMIT = 1048576;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedKey;
 
     protected static ?string $slug = 'cloudflare-kv/keys';
@@ -172,7 +175,7 @@ class Keys extends Page implements HasTable
                     ->visible(fn (): bool => $this->canEdit())
                     ->authorize(fn (): bool => $this->canEdit())
                     ->modalHeading(fn (array $record): string => __('Edit “:key”', ['key' => $record['name']]))
-                    ->fillForm(fn (array $record): array => $this->editFormData($record))
+                    ->fillForm(fn (array $record, Action $action): array => $this->editFormData($record, $action))
                     ->schema($this->valueForm(withKey: false))
                     ->action(function (array $data, array $record): void {
                         $this->writeKey($record['name'], $data, __('Key “:key” saved', ['key' => $record['name']]), $record['expiration']);
@@ -430,11 +433,24 @@ class Keys extends Page implements HasTable
      * @param  array<string, mixed>  $record
      * @return array<string, mixed>
      */
-    protected function editFormData(array $record): array
+    protected function editFormData(array $record, Action $action): array
     {
         abort_unless($this->isSafeNamespace(), 404);
 
         $value = $this->kv()->getRawValue($this->namespace, $record['name']);
+
+        // A textarea would corrupt binary values on save, and very large ones swamp the page.
+        if (! mb_check_encoding($value, 'UTF-8') || strlen($value) > self::EDIT_LIMIT) {
+            Notification::make()
+                ->title(__('This value can’t be edited here'))
+                ->body(mb_check_encoding($value, 'UTF-8')
+                    ? __('It is :size; the editor takes up to :limit.', ['size' => Format::bytes(strlen($value)), 'limit' => Format::bytes(self::EDIT_LIMIT)])
+                    : __('It is binary data, which the text editor would corrupt.'))
+                ->warning()
+                ->send();
+
+            $action->cancel();
+        }
 
         return [
             'value' => $value,
