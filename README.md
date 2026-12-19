@@ -35,6 +35,12 @@ CLOUDFLARE_NAMESPACE_ID=your-default-namespace-id
 
 The API token needs the **Workers KV Storage: Edit** permission (or **Read** if you only read). Usage stats also need **Account Analytics: Read**.
 
+Requests time out after 15 seconds by default (5 seconds to connect). To change it:
+
+```dotenv
+CLOUDFLARE_KV_TIMEOUT=30
+```
+
 `CLOUDFLARE_NAMESPACE_ID` is optional. The client takes the namespace on every call, so this value is there for your own code to read with `config('cloudflare-kv.namespace_id')`.
 
 To publish the config file:
@@ -178,7 +184,9 @@ The plugin uses the same `cloudflare-kv` config and token as the client.
 
 ```bash
 composer install
-composer test
+composer test      # PHPUnit
+composer analyse   # PHPStan, level 6
+composer format    # Pint
 ```
 
 ## Changelog

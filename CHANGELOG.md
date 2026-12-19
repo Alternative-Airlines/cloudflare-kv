@@ -2,6 +2,19 @@
 
 All notable changes to `alternative-airlines/cloudflare-kv` are documented here. This project follows [Semantic Versioning](https://semver.org).
 
+## [1.1.1]
+
+### Fixed
+- Editing a key in the Filament plugin no longer moves its expiry in apps whose timezone isn't UTC, and no longer drops the expiry's seconds.
+- The Filament plugin now loads every namespace, not just the first 100.
+- Metadata that isn't a JSON object or array is rejected with a validation error instead of crashing the page.
+- Binary values, and values over 1 MB, no longer open in the edit form (binary ones crashed it). The viewer still shows them.
+- The Stats chart no longer queries Cloudflare every 5 seconds.
+- When namespaces can't be loaded, the Stats page says so instead of asking for the Account Analytics permission.
+
+### Changed
+- Requests to Cloudflare time out: 5 seconds to connect and 15 seconds for a response by default, set with `CLOUDFLARE_KV_TIMEOUT`. The client takes the timeout as an optional third constructor argument.
+
 ## [1.1.0]
 
 ### Added
