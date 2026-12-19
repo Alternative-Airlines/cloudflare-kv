@@ -221,4 +221,113 @@ class CloudflareKv
             "Failed to get metadata for key: {$key}"
         );
     }
+
+    /**
+     * Daily read, write, delete and list counts from the GraphQL Analytics API.
+     * Needs the "Account Analytics: Read" token permission. Data is kept for 31 days.
+     *
+     * @param  string  $since  Y-m-d
+     * @param  string  $until  Y-m-d
+     * @return array<int, array{date: string, namespaceId: string, actionType: string, requests: int}>
+     *
+     * @throws CloudflareKvException
+     */
+    public function getOperationStats(string $since, string $until, ?string $namespaceId = null): array
+    {
+        $rows = $this->analyticsQuery(
+            'kvOperationsAdaptiveGroups',
+            'orderBy: [date_ASC]',
+            'sum { requests } dimensions { date namespaceId actionType }',
+            $since,
+            $until,
+            $namespaceId,
+            'Failed to get KV operation stats'
+        );
+
+        return array_map(fn (array $row): array => [
+            'date' => (string) ($row['dimensions']['date'] ?? ''),
+            'namespaceId' => (string) ($row['dimensions']['namespaceId'] ?? ''),
+            'actionType' => (string) ($row['dimensions']['actionType'] ?? ''),
+            'requests' => (int) ($row['sum']['requests'] ?? 0),
+        ], $rows);
+    }
+
+    /**
+     * Daily key count and stored bytes per namespace from the GraphQL Analytics API.
+     * Needs the "Account Analytics: Read" token permission.
+     *
+     * @param  string  $since  Y-m-d
+     * @param  string  $until  Y-m-d
+     * @return array<int, array{date: string, namespaceId: string, keyCount: int, byteCount: int}>
+     *
+     * @throws CloudflareKvException
+     */
+    public function getStorageStats(string $since, string $until, ?string $namespaceId = null): array
+    {
+        $rows = $this->analyticsQuery(
+            'kvStorageAdaptiveGroups',
+            'orderBy: [date_DESC]',
+            'max { keyCount byteCount } dimensions { date namespaceId }',
+            $since,
+            $until,
+            $namespaceId,
+            'Failed to get KV storage stats'
+        );
+
+        return array_map(fn (array $row): array => [
+            'date' => (string) ($row['dimensions']['date'] ?? ''),
+            'namespaceId' => (string) ($row['dimensions']['namespaceId'] ?? ''),
+            'keyCount' => (int) ($row['max']['keyCount'] ?? 0),
+            'byteCount' => (int) ($row['max']['byteCount'] ?? 0),
+        ], $rows);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     *
+     * @throws CloudflareKvException
+     */
+    protected function analyticsQuery(string $dataset, string $orderBy, string $fields, string $since, string $until, ?string $namespaceId, string $errorMessage): array
+    {
+        $namespaceFilter = $namespaceId !== null ? ', namespaceId: $namespaceId' : '';
+        $namespaceVariable = $namespaceId !== null ? ', $namespaceId: string' : '';
+
+        $query = <<<GRAPHQL
+            query (\$accountTag: string!, \$start: Date, \$end: Date{$namespaceVariable}) {
+              viewer {
+                accounts(filter: { accountTag: \$accountTag }) {
+                  {$dataset}(
+                    filter: { date_geq: \$start, date_leq: \$end{$namespaceFilter} }
+                    limit: 10000
+                    {$orderBy}
+                  ) {
+                    {$fields}
+                  }
+                }
+              }
+            }
+            GRAPHQL;
+
+        $variables = array_filter([
+            'accountTag' => $this->accountId,
+            'start' => $since,
+            'end' => $until,
+            'namespaceId' => $namespaceId,
+        ], fn ($value) => $value !== null);
+
+        $response = $this->send(
+            fn () => $this->http()->post('/graphql', ['query' => $query, 'variables' => $variables]),
+            $errorMessage
+        );
+
+        $errors = $response->json('errors');
+
+        if (! empty($errors)) {
+            $messages = collect($errors)->pluck('message')->filter()->join(', ');
+
+            throw new CloudflareKvException($messages ?: $errorMessage, $response, $response->status());
+        }
+
+        return $response->json("data.viewer.accounts.0.{$dataset}") ?? [];
+    }
 }

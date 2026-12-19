@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Facade;
  * @method static mixed putBulkValues(string $namespaceId, array $keyValues)
  * @method static mixed deleteBulkValues(string $namespaceId, array $keys)
  * @method static mixed getMetadata(string $namespaceId, string $key)
+ * @method static array getOperationStats(string $since, string $until, ?string $namespaceId = null)
+ * @method static array getStorageStats(string $since, string $until, ?string $namespaceId = null)
  *
  * @see \AlternativeAirlines\CloudflareKv\CloudflareKv
  */
