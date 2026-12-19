@@ -8,7 +8,7 @@ All notable changes to `alternative-airlines/cloudflare-kv` are documented here.
 - Editing a key in the Filament plugin no longer moves its expiry in apps whose timezone isn't UTC, and no longer drops the expiry's seconds.
 - The Filament plugin now loads every namespace, not just the first 100.
 - Metadata that isn't a JSON object or array is rejected with a validation error instead of crashing the page.
-- Binary values, and values over 1 MB, no longer open in the edit form (binary ones crashed it). The viewer still shows them.
+- Binary values, and values too large to save through the edit form, no longer open in it (binary ones crashed it). The size limit follows Livewire's `payload.max_size`: with its 1 MB default, plain text up to about 480 KB can be edited. The viewer still shows larger values.
 - The Stats chart no longer queries Cloudflare every 5 seconds.
 - When namespaces can't be loaded, the Stats page says so instead of asking for the Account Analytics permission.
 

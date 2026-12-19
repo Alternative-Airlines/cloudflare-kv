@@ -40,8 +40,11 @@ class Keys extends Page implements HasTable
     /** Values longer than this are cut in the viewer. */
     public const VIEWER_LIMIT = 65536;
 
-    /** Values longer than this can't be edited in the form. */
+    /** Values longer than this can't be edited in the form, whatever Livewire allows. */
     public const EDIT_LIMIT = 1048576;
+
+    /** Room left in a Livewire request for the rest of the page's state. */
+    public const LIVEWIRE_HEADROOM = 65536;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedKey;
 
@@ -484,7 +487,8 @@ class Keys extends Page implements HasTable
      * Fill the edit form from the key's current value, metadata and expiry.
      *
      * The form doesn't open for binary values, which the text editor would
-     * corrupt, or for values over EDIT_LIMIT.
+     * corrupt, for values over EDIT_LIMIT, or for values too large to save within
+     * Livewire's request size cap.
      *
      * @param  array<string, mixed>  $record
      * @return array<string, mixed>
@@ -496,12 +500,22 @@ class Keys extends Page implements HasTable
         $value = $this->kv()->getRawValue($this->namespace, $record['name']);
 
         // A textarea would corrupt binary values on save, and very large ones swamp the page.
-        if (! mb_check_encoding($value, 'UTF-8') || strlen($value) > self::EDIT_LIMIT) {
+        $problem = match (true) {
+            ! mb_check_encoding($value, 'UTF-8') => __('It is binary data, which the text editor would corrupt.'),
+            strlen($value) > self::EDIT_LIMIT => __('It is :size; the editor takes up to :limit.', [
+                'size' => Format::bytes(strlen($value)),
+                'limit' => Format::bytes(self::EDIT_LIMIT),
+            ]),
+            ! $this->fitsInLivewireRequest($value) => __('It is :size, too large to save through this form. Raise livewire.payload.max_size to edit larger values.', [
+                'size' => Format::bytes(strlen($value)),
+            ]),
+            default => null,
+        };
+
+        if ($problem !== null) {
             Notification::make()
                 ->title(__('This value can’t be edited here'))
-                ->body(mb_check_encoding($value, 'UTF-8')
-                    ? __('It is :size; the editor takes up to :limit.', ['size' => Format::bytes(strlen($value)), 'limit' => Format::bytes(self::EDIT_LIMIT)])
-                    : __('It is binary data, which the text editor would corrupt.'))
+                ->body($problem)
                 ->warning()
                 ->send();
 
@@ -515,6 +529,25 @@ class Keys extends Page implements HasTable
             'expiry' => $record['expiration'] ? 'at' : 'never',
             'expires_at' => $record['expiration'] ? $this->localTime($record['expiration'])->toDateTimeString() : null,
         ];
+    }
+
+    /**
+     * Whether saving the edit form could carry this value within Livewire's
+     * request size cap (livewire.payload.max_size; null means no cap).
+     *
+     * Saving sends the value twice, in the page state and as the edit, JSON
+     * encoded, next to the rest of the page's state. PHP's default encoding
+     * escapes at least as much as the browser does, so this errs on the safe side.
+     */
+    protected function fitsInLivewireRequest(string $value): bool
+    {
+        $maxPayload = config('livewire.payload.max_size');
+
+        if (! is_numeric($maxPayload)) {
+            return true;
+        }
+
+        return 2 * strlen((string) json_encode($value)) + self::LIVEWIRE_HEADROOM <= (int) $maxPayload;
     }
 
     /**

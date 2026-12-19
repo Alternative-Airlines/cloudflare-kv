@@ -293,7 +293,7 @@ class KeysPageTest extends FilamentTestCase
 
         Livewire::test(Keys::class)
             ->mountTableAction('edit', 'home')
-            ->assertTableActionNotMounted('edit')
+            ->assertActionNotMounted()
             ->assertNotified('This value can’t be edited here');
 
         $this->assertCount(0, $this->cloudflare->requests('PUT'));
@@ -306,8 +306,38 @@ class KeysPageTest extends FilamentTestCase
 
         Livewire::test(Keys::class)
             ->mountTableAction('edit', 'home')
-            ->assertTableActionNotMounted('edit')
+            ->assertActionNotMounted()
             ->assertNotified('This value can’t be edited here');
+    }
+
+    public function test_values_too_large_for_a_livewire_request_are_not_opened_for_editing(): void
+    {
+        $this->plugin()->editable();
+        config(['livewire.payload.max_size' => 200_000]);
+
+        $this->cloudflare->values['ns-1']['home'] = str_repeat('a', 100_000);
+        Livewire::test(Keys::class)
+            ->mountTableAction('edit', 'home')
+            ->assertActionNotMounted()
+            ->assertNotified('This value can’t be edited here');
+
+        $this->cloudflare->values['ns-1']['home'] = str_repeat('a', 50_000);
+        Livewire::test(Keys::class)
+            ->mountTableAction('edit', 'home')
+            ->assertTableActionDataSet(['value' => str_repeat('a', 50_000)]);
+    }
+
+    public function test_quotes_count_twice_against_the_livewire_cap(): void
+    {
+        $this->plugin()->editable();
+        config(['livewire.payload.max_size' => 200_000]);
+
+        // 50,000 characters, but 100,000 once each quote is escaped.
+        $this->cloudflare->values['ns-1']['home'] = str_repeat('"', 50_000);
+
+        Livewire::test(Keys::class)
+            ->mountTableAction('edit', 'home')
+            ->assertActionNotMounted();
     }
 
     public function test_edit_of_a_key_without_expiry_sends_a_plain_value(): void
