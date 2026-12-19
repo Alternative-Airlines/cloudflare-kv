@@ -16,6 +16,7 @@ class CloudflareKvException extends Exception
 
         if ($response) {
             $responseData = $response->json();
+            /** @var array<int, array{message?: string}> $errorMessages */
             $errorMessages = is_array($responseData) ? ($responseData['errors'] ?? []) : [];
             $errorMessage = collect($errorMessages)->pluck('message')->join(', ');
             $message = $errorMessage ?: $message;

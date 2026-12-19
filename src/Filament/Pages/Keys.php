@@ -516,6 +516,9 @@ class Keys extends Page implements HasTable
         $this->abortUnlessNamespaceVisible($this->namespace);
     }
 
+    /**
+     * @param  Collection<array-key, array<string, mixed>>  $records
+     */
     protected function listKeyNames(Collection $records): string
     {
         $names = $records->pluck('name')->map(fn ($name): string => '“'.$name.'”');

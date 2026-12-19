@@ -42,6 +42,7 @@ class NamespacesPageTest extends FilamentTestCase
         Livewire::test(Namespaces::class)
             ->assertOk()
             ->assertCanSeeTableRecords(['ns-1', 'ns-2'])
+            ->assertSee('—')
             ->assertSee('Account Analytics: Read');
     }
 

@@ -7,6 +7,8 @@ use Illuminate\Pagination\Paginator;
 /**
  * A simple paginator whose "has more pages" comes from Cloudflare's cursor
  * rather than from fetching one extra item.
+ *
+ * @extends Paginator<array-key, array<string, mixed>>
  */
 class KeysPaginator extends Paginator
 {

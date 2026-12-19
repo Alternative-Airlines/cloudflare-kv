@@ -79,6 +79,10 @@ class CloudflareKv
         return rawurlencode($key);
     }
 
+    /**
+     * @param  string|int|float|bool  $value
+     * @param  array<array-key, mixed>|null  $metadata
+     */
     public function putValue(string $namespaceId, string $key, $value, ?array $metadata = null, ?int $expirationTtl = null, ?int $expiration = null): mixed
     {
         return $this->handleRequest(function () use ($namespaceId, $key, $value, $metadata, $expirationTtl, $expiration) {
@@ -326,6 +330,7 @@ class CloudflareKv
             $errorMessage
         );
 
+        /** @var array<int, array{message?: string}>|null $errors */
         $errors = $response->json('errors');
 
         if (! empty($errors)) {

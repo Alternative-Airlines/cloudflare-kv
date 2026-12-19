@@ -45,11 +45,11 @@ class CloudflareKvPlugin implements Plugin
 
     public function register(Panel $panel): void
     {
-        $panel->pages(array_values(array_filter([
+        $panel->pages(array_filter([
             Namespaces::class,
             Keys::class,
             $this->hasStats() ? Stats::class : null,
-        ])));
+        ]));
     }
 
     public function boot(Panel $panel): void {}
