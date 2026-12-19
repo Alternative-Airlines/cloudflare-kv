@@ -13,7 +13,7 @@ All notable changes to `alternative-airlines/cloudflare-kv` are documented here.
 - When namespaces can't be loaded, the Stats page says so instead of asking for the Account Analytics permission.
 
 ### Changed
-- Requests to Cloudflare time out: 5 seconds to connect and 15 seconds for a response by default, set with `CLOUDFLARE_KV_TIMEOUT`. The client takes the timeout as an optional third constructor argument.
+- Requests to Cloudflare time out: 5 seconds to connect and 30 seconds for the whole request by default (Laravel's own default), set with `CLOUDFLARE_KV_TIMEOUT`. Decimals are allowed, and a value of zero or less falls back to 30 rather than turning the timeout off. The client takes the timeout as an optional third constructor argument.
 
 ## [1.1.0]
 

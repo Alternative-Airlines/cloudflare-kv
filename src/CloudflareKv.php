@@ -15,18 +15,29 @@ class CloudflareKv
     /** Seconds allowed to open a connection to Cloudflare. */
     public const CONNECT_TIMEOUT = 5;
 
+    /** Seconds allowed for a whole request, upload or download included: Laravel's own default. */
+    public const DEFAULT_TIMEOUT = 30;
+
+    /** Seconds allowed for a whole request; always above zero, which Guzzle reads as "wait forever". */
+    protected int|float $timeout;
+
     /**
      * Create a client for one Cloudflare account.
      *
+     * A timeout of zero or less would turn the timeout off, so it falls back to
+     * DEFAULT_TIMEOUT instead.
+     *
      * @param  string  $accountId  Cloudflare account ID that owns the namespaces.
      * @param  string  $token  API token with Workers KV Storage permission (plus Account Analytics: Read for stats).
-     * @param  int  $timeout  Seconds to wait for each response before giving up.
+     * @param  int|float  $timeout  Seconds to wait for each request to finish, including large uploads and downloads.
      */
     public function __construct(
         protected string $accountId,
         protected string $token,
-        protected int $timeout = 15,
-    ) {}
+        int|float $timeout = self::DEFAULT_TIMEOUT,
+    ) {
+        $this->timeout = $timeout > 0 ? $timeout : self::DEFAULT_TIMEOUT;
+    }
 
     /**
      * A fresh request for every call, so that the body format and

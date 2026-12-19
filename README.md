@@ -35,10 +35,10 @@ CLOUDFLARE_NAMESPACE_ID=your-default-namespace-id
 
 The API token needs the **Workers KV Storage: Edit** permission (or **Read** if you only read). Usage stats also need **Account Analytics: Read**.
 
-Requests time out after 15 seconds by default (5 seconds to connect). To change it:
+Each request may take up to 30 seconds by default, uploads and downloads included, and 5 seconds to connect. To change it (decimals are allowed):
 
 ```dotenv
-CLOUDFLARE_KV_TIMEOUT=30
+CLOUDFLARE_KV_TIMEOUT=60
 ```
 
 `CLOUDFLARE_NAMESPACE_ID` is optional. The client takes the namespace on every call, so this value is there for your own code to read with `config('cloudflare-kv.namespace_id')`.

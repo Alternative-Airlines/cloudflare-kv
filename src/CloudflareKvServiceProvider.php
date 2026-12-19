@@ -28,10 +28,20 @@ class CloudflareKvServiceProvider extends ServiceProvider
             return new CloudflareKv(
                 (string) $app['config']->get('cloudflare-kv.account_id'),
                 (string) $app['config']->get('cloudflare-kv.bearer_token'),
-                (int) $app['config']->get('cloudflare-kv.timeout', 15),
+                static::timeoutFrom($app['config']->get('cloudflare-kv.timeout')),
             );
         });
 
         $this->app->alias('cloudflare-kv', CloudflareKv::class);
+    }
+
+    /**
+     * The configured timeout as a number of seconds. Env values arrive as
+     * strings, and anything that isn't a positive number falls back to the
+     * default rather than turning the timeout off.
+     */
+    protected static function timeoutFrom(mixed $value): int|float
+    {
+        return is_numeric($value) && $value > 0 ? $value + 0 : CloudflareKv::DEFAULT_TIMEOUT;
     }
 }

@@ -31,11 +31,35 @@ class CloudflareKvTest extends TestCase
         $this->assertSame(CloudflareKv::CONNECT_TIMEOUT, $options['connect_timeout']);
     }
 
-    public function test_the_timeout_defaults_to_fifteen_seconds(): void
+    public function test_the_timeout_defaults_to_laravels_thirty_seconds(): void
     {
         $kv = new CloudflareKv('acc', 'token');
 
-        $this->assertSame(15, (fn () => $this->http()->getOptions()['timeout'])->call($kv));
+        $this->assertSame(30, (fn () => $this->http()->getOptions()['timeout'])->call($kv));
+    }
+
+    public function test_decimal_timeouts_from_the_env_are_kept(): void
+    {
+        $this->app['config']->set('cloudflare-kv.timeout', '0.5');
+        $this->app->forgetInstance('cloudflare-kv');
+
+        $kv = $this->app->make(CloudflareKv::class);
+
+        $this->assertSame(0.5, (fn () => $this->http()->getOptions()['timeout'])->call($kv));
+    }
+
+    public function test_a_timeout_that_would_disable_it_falls_back_to_the_default(): void
+    {
+        foreach (['0', '-1', 'abc', '', null] as $value) {
+            $this->app['config']->set('cloudflare-kv.timeout', $value);
+            $this->app->forgetInstance('cloudflare-kv');
+
+            $kv = $this->app->make(CloudflareKv::class);
+
+            $this->assertSame(CloudflareKv::DEFAULT_TIMEOUT, (fn () => $this->http()->getOptions()['timeout'])->call($kv), var_export($value, true));
+        }
+
+        $this->assertSame(CloudflareKv::DEFAULT_TIMEOUT, (fn () => $this->timeout)->call(new CloudflareKv('acc', 'token', 0)));
     }
 
     public function test_it_lists_namespaces_with_the_bearer_token(): void
