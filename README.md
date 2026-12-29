@@ -10,6 +10,8 @@
 [![CI](https://github.com/Alternative-Airlines/cloudflare-kv/actions/workflows/slipway.yml/badge.svg)](https://github.com/Alternative-Airlines/cloudflare-kv/actions/workflows/slipway.yml)
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/alternative-airlines/cloudflare-kv.svg)](https://packagist.org/packages/alternative-airlines/cloudflare-kv)
 [![License](https://img.shields.io/packagist/l/alternative-airlines/cloudflare-kv.svg)](LICENSE.md)
+[![Website](https://img.shields.io/badge/website-alternativeairlines.com-blue.svg)](https://www.alternativeairlines.com)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Alternative%20Airlines-0A66C2.svg)](https://www.linkedin.com/company/alternative-airlines)
 
 A small, dependency-light Laravel client for the [Cloudflare Workers KV](https://developers.cloudflare.com/kv/) REST API. Manage namespaces, read and write values (with metadata and expiry), list keys, run bulk writes and deletes, and read usage stats, all through Laravel's HTTP client, so `Http::fake()` works in your tests.
 
