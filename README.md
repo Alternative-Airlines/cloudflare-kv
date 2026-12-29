@@ -1,4 +1,13 @@
 <p align="center">
+  <a href="https://www.alternativeairlines.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="art/alternative-airlines-dark.svg">
+      <img src="art/alternative-airlines-light.svg" alt="Alternative Airlines" width="260">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="art/banner-dark.png">
     <img src="art/banner-light.png" alt="cloudflare-kv: Cloudflare Workers KV for Laravel, with a Filament admin panel" width="100%">
